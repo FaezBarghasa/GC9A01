@@ -2,8 +2,14 @@
 name = "GC9A01"
 version = "0.1.0"
 edition = "2024"
+authors = ["Faez Barghasa <faez.barghasa.org@gmail.com>"]
 description = "A no_std embedded-hal 1.x driver for the GC9A01 240x240 SPI TFT display"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/FaezBarghasa/GC9A01"
+homepage = "https://github.com/FaezBarghasa/GC9A01"
+documentation = "https://docs.rs/GC9A01"
+readme = "README.md"
+keywords = ["gc9a01", "embedded-hal", "display", "no-std", "spi"]
 categories = ["embedded", "no-std", "hardware-support"]
 
 [dependencies]
