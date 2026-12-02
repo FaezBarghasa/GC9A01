@@ -10,10 +10,13 @@ pub fn rgb565_to_bytes(color: u16) -> [u8; 2] {
 /// Packs an array slice with repeating RGB565 pixel values in Big-Endian order.
 /// Panics in debug builds if the target buffer length is not even.
 pub fn pack_rgb565_fill(color: u16, buf: &mut [u8]) {
-    debug_assert!(buf.len() % 2 == 0, "Buffer length must be a multiple of 2");
+    debug_assert!(
+        buf.len().is_multiple_of(2),
+        "Buffer length must be a multiple of 2"
+    );
 
     let [high, low] = rgb565_to_bytes(color);
-    for chunk in buf.chunks_exact_mut(2) {
+    for chunk in buf.as_chunks_mut::<2>().0 {
         chunk[0] = high;
         chunk[1] = low;
     }

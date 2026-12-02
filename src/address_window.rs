@@ -61,8 +61,8 @@ where
 mod tests {
     extern crate std;
     use super::*;
-    use crate::interface::test_utils::{MockPin, MockSpi};
     use crate::interface::SpiInterface;
+    use crate::interface::test_utils::{MockPin, MockSpi};
 
     #[test]
     fn set_address_window_sends_correct_caset_bytes() {
@@ -75,7 +75,11 @@ mod tests {
         let written = iface.spi.written_bytes();
         // CASET is 0x2A, RASET is 0x2B, RAMWR is 0x2C
         // Find CASET sequence and check data
-        assert!(written.windows(5).any(|w| w == [0x2A, 0x00, 0x0A, 0x00, 0x32]));
+        assert!(
+            written
+                .windows(5)
+                .any(|w| w == [0x2A, 0x00, 0x0A, 0x00, 0x32])
+        );
     }
 
     #[test]
@@ -87,7 +91,11 @@ mod tests {
         set_address_window(&mut iface, 5, 0, 10, 0, 2, 0).unwrap();
 
         let written = iface.spi.written_bytes();
-        assert!(written.windows(5).any(|w| w == [0x2A, 0x00, 0x07, 0x00, 0x0C]));
+        assert!(
+            written
+                .windows(5)
+                .any(|w| w == [0x2A, 0x00, 0x07, 0x00, 0x0C])
+        );
     }
 
     #[test]
@@ -109,8 +117,16 @@ mod tests {
 
         set_address_window(&mut iface, 0, 0, 239, 239, 0, 0).unwrap();
         let written = iface.spi.written_bytes();
-        assert!(written.windows(5).any(|w| w == [0x2A, 0x00, 0x00, 0x00, 0xEF]));
-        assert!(written.windows(5).any(|w| w == [0x2B, 0x00, 0x00, 0x00, 0xEF]));
+        assert!(
+            written
+                .windows(5)
+                .any(|w| w == [0x2A, 0x00, 0x00, 0x00, 0xEF])
+        );
+        assert!(
+            written
+                .windows(5)
+                .any(|w| w == [0x2B, 0x00, 0x00, 0x00, 0xEF])
+        );
     }
 
     #[test]

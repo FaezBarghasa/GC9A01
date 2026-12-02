@@ -4,8 +4,8 @@
 //! It handles initialization, primitive drawing operations like filling areas or the whole screen, and
 //! delegates pixel rendering to `SpiInterface`.
 
-use crate::error::Error;
 use crate::config::{DisplayConfig, Orientation};
+use crate::error::Error;
 use crate::interface::SpiInterface;
 use embedded_graphics_core::geometry::{Point, Size};
 use embedded_graphics_core::pixelcolor::{IntoStorage, Rgb565};
@@ -56,8 +56,12 @@ where
     /// width and height are swapped.
     pub fn size(&self) -> (u16, u16) {
         match self.config.orientation {
-            Orientation::Portrait | Orientation::PortraitFlipped => (self.config.width, self.config.height),
-            Orientation::LandscapeRight | Orientation::LandscapeLeft => (self.config.height, self.config.width),
+            Orientation::Portrait | Orientation::PortraitFlipped => {
+                (self.config.width, self.config.height)
+            }
+            Orientation::LandscapeRight | Orientation::LandscapeLeft => {
+                (self.config.height, self.config.width)
+            }
         }
     }
 
@@ -81,14 +85,16 @@ where
             delay,
             self.config.reset_duration_ms,
             self.config.reset_after_ms,
-        ).map_err(Error::Pin)?;
+        )
+        .map_err(Error::Pin)?;
 
         // 2. Vendor Bytecode Init
         crate::init::run_vendor_init(&mut self.iface, delay)?;
 
         // 3. Configure MADCTL (Orientation + Color Order)
         let madctl = self.config.orientation.madctl_bits() | self.config.color_order.bgr_bit();
-        self.iface.send_command_data(crate::commands::MADCTL, &[madctl])?;
+        self.iface
+            .send_command_data(crate::commands::MADCTL, &[madctl])?;
 
         // 4. Inversion Control
         if self.config.invert_colors {

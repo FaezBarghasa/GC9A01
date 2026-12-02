@@ -14,6 +14,7 @@ pub(crate) struct SpiInterface<SPI, DC> {
 
 impl<SPI, DC> SpiInterface<SPI, DC> {
     /// Creates a new SPI interface.
+    #[allow(dead_code)]
     pub fn new(spi: SPI, dc: DC) -> Self {
         Self { spi, dc }
     }
@@ -60,7 +61,11 @@ where
     /// High-performance bulk pixel fill.
     /// Batches writes in 128-byte (64 pixel) chunks to eliminate single-pixel SPI overhead
     /// while remaining completely dynamically allocated memory (heap) free.
-    pub(crate) fn fill_pixels(&mut self, color: u16, mut count: u32) -> Result<(), Error<SpiE, PinE>> {
+    pub(crate) fn fill_pixels(
+        &mut self,
+        color: u16,
+        mut count: u32,
+    ) -> Result<(), Error<SpiE, PinE>> {
         if count == 0 {
             return Ok(());
         }
@@ -90,13 +95,13 @@ where
 #[cfg(test)]
 pub(crate) mod test_utils {
     extern crate std;
-    use std::vec;
-    use std::vec::Vec;
-    use super::*;
-    use embedded_hal::spi::SpiDevice;
-    use embedded_hal::digital::OutputPin;
+
     use core::convert::Infallible;
+    use embedded_hal::digital::OutputPin;
     use embedded_hal::spi::Operation;
+    use embedded_hal::spi::SpiDevice;
+
+    use std::vec::Vec;
 
     pub struct MockSpi {
         pub written: Vec<u8>,
@@ -104,7 +109,9 @@ pub(crate) mod test_utils {
 
     impl MockSpi {
         pub fn new() -> Self {
-            Self { written: Vec::new() }
+            Self {
+                written: Vec::new(),
+            }
         }
         pub fn written_bytes(&self) -> &[u8] {
             &self.written
@@ -159,45 +166,60 @@ pub(crate) mod test_utils {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::test_utils::*;
+    use super::*;
     use std::vec;
     use std::vec::Vec;
 
     #[test]
     fn test_send_command_drives_dc_low() {
-        let mut spi = MockSpi { written: Vec::new() };
+        let mut spi = MockSpi {
+            written: Vec::new(),
+        };
         let mut dc = MockPin { is_high: true };
-        let mut iface = SpiInterface { spi: &mut spi, dc: &mut dc };
+        let mut iface = SpiInterface {
+            spi: &mut spi,
+            dc: &mut dc,
+        };
 
         iface.send_command(0x3A).unwrap();
 
-        assert_eq!(dc.is_high, false); // DC must be driven low
+        assert!(!dc.is_high); // DC must be driven low
         assert_eq!(spi.written, vec![0x3A]); // Command sent
     }
 
     #[test]
     fn test_send_data_drives_dc_high() {
-        let mut spi = MockSpi { written: Vec::new() };
+        let mut spi = MockSpi {
+            written: Vec::new(),
+        };
         let mut dc = MockPin { is_high: false };
-        let mut iface = SpiInterface { spi: &mut spi, dc: &mut dc };
+        let mut iface = SpiInterface {
+            spi: &mut spi,
+            dc: &mut dc,
+        };
 
         iface.send_data(&[0x11, 0x22]).unwrap();
 
-        assert_eq!(dc.is_high, true); // DC must be driven high
+        assert!(dc.is_high); // DC must be driven high
         assert_eq!(spi.written, vec![0x11, 0x22]); // Data sent
     }
 
     #[test]
     fn test_fill_pixels_batching() {
-        let mut spi = MockSpi { written: Vec::new() };
+        let mut spi = MockSpi {
+            written: Vec::new(),
+        };
         let mut dc = MockPin { is_high: false };
-        let mut iface = SpiInterface { spi: &mut spi, dc: &mut dc };
+        let mut iface = SpiInterface {
+            spi: &mut spi,
+            dc: &mut dc,
+        };
 
         // Test with White (0xFFFF) for 100 pixels
         iface.fill_pixels(0xFFFF, 100).unwrap();
 
-        assert_eq!(dc.is_high, true); // DC must be high
+        assert!(dc.is_high); // DC must be high
         // 100 pixels * 2 bytes/pixel = 200 bytes total written
         assert_eq!(spi.written.len(), 200);
         // All bytes should be 0xFF

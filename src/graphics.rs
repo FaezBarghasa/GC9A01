@@ -164,7 +164,7 @@ where
                         let pt = Point::new(px, py);
 
                         if display_bounds.contains(pt) {
-                             let mut iface = crate::interface::SpiInterface {
+                            let mut iface = crate::interface::SpiInterface {
                                 spi: &mut self.iface.spi,
                                 dc: &mut self.iface.dc,
                             };

@@ -10,11 +10,7 @@ pub(crate) fn set_backlight<BL, PinE>(bl: &mut BL, on: bool) -> Result<(), PinE>
 where
     BL: OutputPin<Error = PinE>,
 {
-    if on {
-        bl.set_high()
-    } else {
-        bl.set_low()
-    }
+    if on { bl.set_high() } else { bl.set_low() }
 }
 
 #[cfg(test)]
@@ -45,13 +41,13 @@ mod tests {
     fn test_set_backlight_on() {
         let mut pin = MockPin { is_high: false };
         set_backlight(&mut pin, true).unwrap();
-        assert_eq!(pin.is_high, true);
+        assert!(pin.is_high);
     }
 
     #[test]
     fn test_set_backlight_off() {
         let mut pin = MockPin { is_high: true };
         set_backlight(&mut pin, false).unwrap();
-        assert_eq!(pin.is_high, false);
+        assert!(!pin.is_high);
     }
 }

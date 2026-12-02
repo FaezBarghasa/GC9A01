@@ -30,9 +30,8 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::vec;
-    use std::vec::Vec;
     use core::convert::Infallible;
+    use std::vec;
 
     struct MockPin {
         pub state: bool,
@@ -75,7 +74,7 @@ mod tests {
 
         hardware_reset(&mut rst_pin, &mut delay, 10, 120).unwrap();
 
-        assert_eq!(rst_pin.state, true); // Pin ends high
+        assert!(rst_pin.state); // Pin ends high
         assert_eq!(delay.delays_ms, vec![10, 120]); // Delays were called in order
     }
 }
