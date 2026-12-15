@@ -169,7 +169,6 @@ mod tests {
     use crate::config::DisplayConfig;
     use crate::interface::test_utils::{GramOracleSpi, MockPin, SharedMockPin};
     use core::cell::Cell;
-    use embedded_graphics_core::pixelcolor::RgbColor;
 
     #[test]
     fn test_fill_contiguous_clipped_uses_single_window() {

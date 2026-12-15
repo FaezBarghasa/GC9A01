@@ -11,22 +11,28 @@ env:
 
 jobs:
   check:
-    name: Format, Clippy & Test
+    name: Format, Clippy, Test & Cross-Compile
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-          targets: thumbv7em-none-eabihf
+          targets: thumbv7em-none-eabihf, thumbv7m-none-eabi, riscv32imac-unknown-none-elf
       - uses: Swatinem/rust-cache@v2
       - name: Format Check
         run: cargo fmt --all -- --check
-      - name: Clippy (Lib & Tests)
-        run: cargo clippy --lib --tests -- -D warnings
-      - name: Host Unit Tests
-        run: cargo test --lib
-      - name: Cross-Compile (Cortex-M4F no_std)
-        run: cargo check --lib --target thumbv7em-none-eabihf
+      - name: Clippy (All Targets & Features)
+        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Host Unit & Property Tests (Default Features)
+        run: cargo test --no-default-features
+      - name: Host Unit & Property Tests (All Features)
+        run: cargo test --all-features
+      - name: Cross-Compile (Cortex-M4F no_std, all features)
+        run: cargo check --lib --all-features --target thumbv7em-none-eabihf
+      - name: Cross-Compile (Cortex-M3 no_std, minimal)
+        run: cargo check --lib --no-default-features --target thumbv7m-none-eabi
+      - name: Cross-Compile (ESP32-C6 RISC-V no_std, all features)
+        run: cargo check --lib --all-features --target riscv32imac-unknown-none-elf
       - name: Docs Check
-        run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+        run: RUSTDOCFLAGS="-D warnings" cargo doc --all-features --no-deps

@@ -1,0 +1,309 @@
+//! Zero-allocation dirty-tile framebuffer for 240x240 GC9A01 displays.
+//!
+//! Tracks a 15x15 grid of 16x16-pixel tiles using a 32-byte `[u32; 8]` bitmask.
+//! Flushing coalesces horizontally adjacent dirty tiles into minimal `CASET`/`RASET`
+//! windows and streams packed big-endian RGB565 rows over SPI.
+
+use crate::backlight::Backlight;
+use crate::display::Display;
+use crate::error::Error;
+use core::convert::Infallible;
+use embedded_graphics_core::{
+    Pixel,
+    draw_target::DrawTarget,
+    geometry::{OriginDimensions, Point, Size},
+    pixelcolor::{IntoStorage, Rgb565},
+    primitives::Rectangle,
+};
+use embedded_hal::digital::OutputPin;
+use embedded_hal::spi::SpiDevice;
+
+const WIDTH: usize = 240;
+const HEIGHT: usize = 240;
+const TILE_SIZE: usize = 16;
+const TILES_X: usize = WIDTH / TILE_SIZE; // 15
+const TILES_Y: usize = HEIGHT / TILE_SIZE; // 15
+
+/// A 240x240 `Rgb565` framebuffer with 16x16 dirty-tile tracking.
+///
+/// Requires ~115.2 KB of static/stack RAM (`[u16; 57_600]`) and 32 bytes of dirty bitmask.
+pub struct TileFramebuffer {
+    pixels: [u16; WIDTH * HEIGHT],
+    dirty: [u32; 8], // 256 bits >= 225 tiles (15 * 15)
+}
+
+impl Default for TileFramebuffer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl TileFramebuffer {
+    /// Creates a new zero-initialized (black) framebuffer with all tiles marked dirty.
+    pub const fn new() -> Self {
+        Self {
+            pixels: [0u16; WIDTH * HEIGHT],
+            dirty: [u32::MAX; 8],
+        }
+    }
+
+    /// Marks all tiles clean without modifying pixel data.
+    pub fn mark_all_clean(&mut self) {
+        self.dirty = [0u32; 8];
+    }
+
+    /// Marks all tiles dirty so the next flush redraws the entire screen.
+    pub fn mark_all_dirty(&mut self) {
+        self.dirty = [u32::MAX; 8];
+    }
+
+    #[inline]
+    fn mark_tile_dirty(&mut self, tx: usize, ty: usize) {
+        let idx = ty * TILES_X + tx;
+        self.dirty[idx / 32] |= 1u32 << (idx % 32);
+    }
+
+    #[inline]
+    fn is_tile_dirty(&self, tx: usize, ty: usize) -> bool {
+        let idx = ty * TILES_X + tx;
+        (self.dirty[idx / 32] & (1u32 << (idx % 32))) != 0
+    }
+
+    /// Sets a single pixel and marks its 16x16 tile dirty. Ignores out-of-bounds coordinates.
+    #[inline]
+    pub fn set_pixel(&mut self, x: usize, y: usize, color: Rgb565) {
+        if x < WIDTH && y < HEIGHT {
+            self.pixels[y * WIDTH + x] = color.into_storage();
+            self.mark_tile_dirty(x / TILE_SIZE, y / TILE_SIZE);
+        }
+    }
+
+    /// Returns the raw pixel slice (`240 * 240` `u16` values in native endianness).
+    pub fn as_slice(&self) -> &[u16] {
+        &self.pixels
+    }
+
+    /// Flushes all dirty tiles to a blocking [`Display`], coalescing horizontal tile runs.
+    pub fn flush<SPI, DC, RST, BL>(
+        &mut self,
+        display: &mut Display<SPI, DC, RST, BL>,
+    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>>
+    where
+        SPI: SpiDevice,
+        DC: OutputPin,
+        RST: OutputPin,
+        BL: Backlight,
+    {
+        let mut row_buf = [0u8; WIDTH * 2];
+
+        for ty in 0..TILES_Y {
+            let mut tx = 0;
+            while tx < TILES_X {
+                if !self.is_tile_dirty(tx, ty) {
+                    tx += 1;
+                    continue;
+                }
+                let start_tx = tx;
+                while tx < TILES_X && self.is_tile_dirty(tx, ty) {
+                    tx += 1;
+                }
+                let end_tx = tx - 1;
+
+                let x0 = (start_tx * TILE_SIZE) as u16;
+                let y0 = (ty * TILE_SIZE) as u16;
+                let x1 = ((end_tx + 1) * TILE_SIZE - 1) as u16;
+                let y1 = ((ty + 1) * TILE_SIZE - 1) as u16;
+                let span_px = (x1 - x0 + 1) as usize;
+
+                crate::address_window::set_address_window(
+                    &mut display.iface,
+                    x0,
+                    y0,
+                    x1,
+                    y1,
+                    display.config.x_offset,
+                    display.config.y_offset,
+                )?;
+
+                display.iface.dc.set_high().map_err(Error::Dc)?;
+                for row in y0 as usize..=y1 as usize {
+                    let src_start = row * WIDTH + x0 as usize;
+                    for i in 0..span_px {
+                        let [hi, lo] = self.pixels[src_start + i].to_be_bytes();
+                        row_buf[i * 2] = hi;
+                        row_buf[i * 2 + 1] = lo;
+                    }
+                    display
+                        .iface
+                        .spi
+                        .write(&row_buf[..span_px * 2])
+                        .map_err(Error::Spi)?;
+                }
+            }
+        }
+
+        self.mark_all_clean();
+        Ok(())
+    }
+
+    /// Flushes all dirty tiles to an [`crate::AsyncDisplay`] asynchronously.
+    #[cfg(feature = "async")]
+    pub async fn flush_async<SPI, DC, RST, BL>(
+        &mut self,
+        display: &mut crate::AsyncDisplay<SPI, DC, RST, BL>,
+    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>>
+    where
+        SPI: embedded_hal_async::spi::SpiDevice,
+        DC: OutputPin,
+        RST: OutputPin,
+        BL: Backlight,
+    {
+        let mut row_buf = [0u8; WIDTH * 2];
+
+        for ty in 0..TILES_Y {
+            let mut tx = 0;
+            while tx < TILES_X {
+                if !self.is_tile_dirty(tx, ty) {
+                    tx += 1;
+                    continue;
+                }
+                let start_tx = tx;
+                while tx < TILES_X && self.is_tile_dirty(tx, ty) {
+                    tx += 1;
+                }
+                let end_tx = tx - 1;
+
+                let x0 = (start_tx * TILE_SIZE) as u16;
+                let y0 = (ty * TILE_SIZE) as u16;
+                let x1 = ((end_tx + 1) * TILE_SIZE - 1) as u16;
+                let y1 = ((ty + 1) * TILE_SIZE - 1) as u16;
+                let span_px = (x1 - x0 + 1) as usize;
+
+                crate::address_window::set_address_window_async(
+                    &mut display.iface,
+                    x0,
+                    y0,
+                    x1,
+                    y1,
+                    display.config.x_offset,
+                    display.config.y_offset,
+                )
+                .await?;
+
+                display.iface.dc.set_high().map_err(Error::Dc)?;
+                for row in y0 as usize..=y1 as usize {
+                    let src_start = row * WIDTH + x0 as usize;
+                    for i in 0..span_px {
+                        let [hi, lo] = self.pixels[src_start + i].to_be_bytes();
+                        row_buf[i * 2] = hi;
+                        row_buf[i * 2 + 1] = lo;
+                    }
+                    display
+                        .iface
+                        .spi
+                        .write(&row_buf[..span_px * 2])
+                        .await
+                        .map_err(Error::Spi)?;
+                }
+            }
+        }
+
+        self.mark_all_clean();
+        Ok(())
+    }
+}
+
+impl OriginDimensions for TileFramebuffer {
+    #[inline]
+    fn size(&self) -> Size {
+        Size::new(WIDTH as u32, HEIGHT as u32)
+    }
+}
+
+impl DrawTarget for TileFramebuffer {
+    type Color = Rgb565;
+    type Error = Infallible;
+
+    fn draw_iter<I>(&mut self, pixels: I) -> Result<(), Self::Error>
+    where
+        I: IntoIterator<Item = Pixel<Self::Color>>,
+    {
+        for Pixel(pt, color) in pixels {
+            if pt.x >= 0 && pt.y >= 0 && pt.x < WIDTH as i32 && pt.y < HEIGHT as i32 {
+                self.set_pixel(pt.x as usize, pt.y as usize, color);
+            }
+        }
+        Ok(())
+    }
+
+    fn clear(&mut self, color: Self::Color) -> Result<(), Self::Error> {
+        self.pixels.fill(color.into_storage());
+        self.mark_all_dirty();
+        Ok(())
+    }
+
+    fn fill_solid(&mut self, area: &Rectangle, color: Self::Color) -> Result<(), Self::Error> {
+        let bounds = Rectangle::new(Point::zero(), self.size());
+        let inter = area.intersection(&bounds);
+        if inter.is_zero_sized() {
+            return Ok(());
+        }
+        let raw = color.into_storage();
+        let x0 = inter.top_left.x as usize;
+        let y0 = inter.top_left.y as usize;
+        let w = inter.size.width as usize;
+        let h = inter.size.height as usize;
+
+        for y in y0..(y0 + h) {
+            self.pixels[y * WIDTH + x0..y * WIDTH + x0 + w].fill(raw);
+        }
+        let tx0 = x0 / TILE_SIZE;
+        let tx1 = (x0 + w - 1) / TILE_SIZE;
+        let ty0 = y0 / TILE_SIZE;
+        let ty1 = (y0 + h - 1) / TILE_SIZE;
+        for ty in ty0..=ty1 {
+            for tx in tx0..=tx1 {
+                self.mark_tile_dirty(tx, ty);
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::backlight::NoPin;
+    use crate::config::DisplayConfig;
+    use crate::interface::test_utils::{GramOracleSpi, SharedMockPin};
+    use core::cell::Cell;
+    use embedded_graphics_core::pixelcolor::RgbColor;
+
+    #[test]
+    fn test_dirty_tile_flush_only_sends_dirty_region() {
+        let mut fb = TileFramebuffer::new();
+        fb.mark_all_clean();
+        fb.set_pixel(20, 35, Rgb565::GREEN);
+
+        let dc_is_high = Cell::new(false);
+        let spi = GramOracleSpi::new(&dc_is_high);
+        let dc = SharedMockPin(&dc_is_high);
+        let mut display = Display::new(spi, dc, NoPin, NoPin, DisplayConfig::default());
+
+        fb.flush(&mut display).unwrap();
+
+        // Only 1 CASET for the single dirty 16x16 tile (256 pixels = 512 bytes)
+        let caset_count = display
+            .iface
+            .spi
+            .cmd_log
+            .iter()
+            .filter(|(c, _)| *c == crate::commands::CASET)
+            .count();
+        assert_eq!(caset_count, 1);
+        assert_eq!(
+            display.iface.spi.gram[35 * 240 + 20],
+            Rgb565::GREEN.into_storage()
+        );
+    }
+}

@@ -82,7 +82,8 @@ where
         self.dc.set_high().map_err(Error::Dc)?;
 
         while count > 0 {
-            let mut ops: [Operation<'_, u8>; BATCH_OPS] = [Operation::Write(&[]); BATCH_OPS];
+            let mut ops: [Operation<'_, u8>; BATCH_OPS] =
+                [const { Operation::Write(&[]) }; BATCH_OPS];
             let mut op_count = 0;
 
             while count > 0 && op_count < BATCH_OPS {
@@ -166,7 +167,8 @@ where
         self.dc.set_high().map_err(Error::Dc)?;
 
         while count > 0 {
-            let mut ops: [Operation<'_, u8>; BATCH_OPS] = [Operation::Write(&[]); BATCH_OPS];
+            let mut ops: [Operation<'_, u8>; BATCH_OPS] =
+                [const { Operation::Write(&[]) }; BATCH_OPS];
             let mut op_count = 0;
 
             while count > 0 && op_count < BATCH_OPS {

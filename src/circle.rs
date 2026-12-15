@@ -26,11 +26,11 @@ const fn compute_circle_spans_240() -> [(u8, u8); 240] {
     let mut spans = [(0u8, 239u8); 240];
     let mut y = 0usize;
     while y < 240 {
-        let dy = 2 * (y as i32) - 238;
+        let dy = 2 * (y as i32) - 239;
         let dy2 = dy * dy;
         let mut x = 0usize;
         while x < 120 {
-            let dx = 2 * (x as i32) - 238;
+            let dx = 2 * (x as i32) - 239;
             if dx * dx + dy2 <= 57_600 {
                 break;
             }
@@ -60,8 +60,8 @@ mod tests {
 
     #[test]
     fn test_circle_spans_symmetry_and_savings() {
-        assert_eq!(CIRCLE_SPANS_240[0], (104, 135));
-        assert_eq!(CIRCLE_SPANS_240[239], (104, 135));
+        assert_eq!(CIRCLE_SPANS_240[0], (109, 130));
+        assert_eq!(CIRCLE_SPANS_240[239], (109, 130));
         assert_eq!(CIRCLE_SPANS_240[119], (0, 239));
         assert_eq!(CIRCLE_SPANS_240[120], (0, 239));
         // Should be strictly less than 57,600 and close to pi * 120^2 (~45,239)
