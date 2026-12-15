@@ -13,7 +13,7 @@ pub mod address_window;
 /// Non-blocking async `GC9A01` display driver (`--features async`).
 #[cfg(feature = "async")]
 pub mod async_display;
-/// Backlight control traits and [`NoPin`](backlight::NoPin) helper.
+/// Backlight control traits and [`NoPin`] helper.
 pub mod backlight;
 /// Compile-time circular bezel aperture geometry.
 pub mod circle;

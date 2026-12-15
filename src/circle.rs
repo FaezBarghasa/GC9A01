@@ -65,7 +65,7 @@ mod tests {
         assert_eq!(CIRCLE_SPANS_240[119], (0, 239));
         assert_eq!(CIRCLE_SPANS_240[120], (0, 239));
         // Should be strictly less than 57,600 and close to pi * 120^2 (~45,239)
-        assert!(CIRCLE_VISIBLE_PIXELS_240 > 45_000 && CIRCLE_VISIBLE_PIXELS_240 < 45_500);
+        const { assert!(CIRCLE_VISIBLE_PIXELS_240 > 45_000 && CIRCLE_VISIBLE_PIXELS_240 < 45_500) };
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 use crate::backlight::Backlight;
 use crate::config::{DisplayConfig, Orientation};
-use crate::error::Error;
+use crate::error::{DisplayError, Error};
 use crate::interface::SpiInterface;
 use embedded_graphics_core::geometry::{Point, Size};
 use embedded_graphics_core::pixelcolor::{IntoStorage, Rgb565};
@@ -53,10 +53,7 @@ where
 
     /// Initializes the display: hardware reset, vendor init, MADCTL, inversion, `SLPOUT`,
     /// `DISPON`, and finally backlight enable (preventing pre-init GRAM snow).
-    pub fn init<D>(
-        &mut self,
-        delay: &mut D,
-    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>>
+    pub fn init<D>(&mut self, delay: &mut D) -> Result<(), DisplayError<SPI, DC, RST, BL>>
     where
         D: DelayNs,
     {
@@ -96,10 +93,7 @@ where
     }
 
     /// Puts the display into sleep mode, turning off the backlight and panel.
-    pub fn sleep<D>(
-        &mut self,
-        delay: &mut D,
-    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>>
+    pub fn sleep<D>(&mut self, delay: &mut D) -> Result<(), DisplayError<SPI, DC, RST, BL>>
     where
         D: DelayNs,
     {
@@ -111,10 +105,7 @@ where
     }
 
     /// Wakes the display from sleep mode and turns the panel back on.
-    pub fn wake<D>(
-        &mut self,
-        delay: &mut D,
-    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>>
+    pub fn wake<D>(&mut self, delay: &mut D) -> Result<(), DisplayError<SPI, DC, RST, BL>>
     where
         D: DelayNs,
     {
@@ -128,10 +119,7 @@ where
     }
 
     /// Fills the entire display with a single solid color.
-    pub fn clear(
-        &mut self,
-        color: Rgb565,
-    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>> {
+    pub fn clear(&mut self, color: Rgb565) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
         let (width, height) = self.size();
         if width == 0 || height == 0 {
             return Err(Error::InvalidConfig);
@@ -155,10 +143,7 @@ where
     /// skipping the 12,361 corner pixels occluded by the round bezel (~21.5% fewer bytes).
     ///
     /// Falls back to [`Display::clear`] if the configured dimensions are not `240x240`.
-    pub fn clear_circle(
-        &mut self,
-        color: Rgb565,
-    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>> {
+    pub fn clear_circle(&mut self, color: Rgb565) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
         let (width, height) = self.size();
         if width != 240 || height != 240 {
             return self.clear(color);
@@ -187,7 +172,7 @@ where
         &mut self,
         area: Rectangle,
         color: Rgb565,
-    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>> {
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
         let (width, height) = self.size();
         let display_bounds = Rectangle::new(Point::zero(), Size::new(width as u32, height as u32));
 

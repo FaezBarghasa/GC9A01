@@ -44,6 +44,14 @@ impl<SpiE: Display, DcE: Display, RstE: Display, BlE: Display> Display
     }
 }
 
+/// Convenience alias for `Error` parameterized by peripheral types instead of error types.
+pub type DisplayError<SPI, DC, RST, BL> = Error<
+    <SPI as embedded_hal::spi::ErrorType>::Error,
+    <DC as embedded_hal::digital::ErrorType>::Error,
+    <RST as embedded_hal::digital::ErrorType>::Error,
+    <BL as crate::backlight::Backlight>::Error,
+>;
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -2,7 +2,7 @@
 
 use crate::backlight::Backlight;
 use crate::config::{DisplayConfig, Orientation};
-use crate::error::Error;
+use crate::error::{DisplayError, Error};
 use crate::interface::AsyncSpiInterface;
 use embedded_graphics_core::geometry::{Point, Size};
 use embedded_graphics_core::pixelcolor::{IntoStorage, Rgb565};
@@ -51,10 +51,7 @@ where
     }
 
     /// Initializes the display asynchronously.
-    pub async fn init<D>(
-        &mut self,
-        delay: &mut D,
-    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>>
+    pub async fn init<D>(&mut self, delay: &mut D) -> Result<(), DisplayError<SPI, DC, RST, BL>>
     where
         D: DelayNs,
     {
@@ -96,10 +93,7 @@ where
     }
 
     /// Puts the display into sleep mode asynchronously.
-    pub async fn sleep<D>(
-        &mut self,
-        delay: &mut D,
-    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>>
+    pub async fn sleep<D>(&mut self, delay: &mut D) -> Result<(), DisplayError<SPI, DC, RST, BL>>
     where
         D: DelayNs,
     {
@@ -111,10 +105,7 @@ where
     }
 
     /// Wakes the display from sleep mode asynchronously.
-    pub async fn wake<D>(
-        &mut self,
-        delay: &mut D,
-    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>>
+    pub async fn wake<D>(&mut self, delay: &mut D) -> Result<(), DisplayError<SPI, DC, RST, BL>>
     where
         D: DelayNs,
     {
@@ -128,10 +119,7 @@ where
     }
 
     /// Fills the entire display asynchronously with a single solid color.
-    pub async fn clear(
-        &mut self,
-        color: Rgb565,
-    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>> {
+    pub async fn clear(&mut self, color: Rgb565) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
         let (width, height) = self.size();
         if width == 0 || height == 0 {
             return Err(Error::InvalidConfig);
@@ -158,7 +146,7 @@ where
     pub async fn clear_circle(
         &mut self,
         color: Rgb565,
-    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>> {
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
         let (width, height) = self.size();
         if width != 240 || height != 240 {
             return self.clear(color).await;
@@ -188,7 +176,7 @@ where
         &mut self,
         area: Rectangle,
         color: Rgb565,
-    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>> {
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
         let (width, height) = self.size();
         let display_bounds = Rectangle::new(Point::zero(), Size::new(width as u32, height as u32));
 

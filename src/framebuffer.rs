@@ -6,7 +6,7 @@
 
 use crate::backlight::Backlight;
 use crate::display::Display;
-use crate::error::Error;
+use crate::error::{DisplayError, Error};
 use core::convert::Infallible;
 use embedded_graphics_core::{
     Pixel,
@@ -87,7 +87,7 @@ impl TileFramebuffer {
     pub fn flush<SPI, DC, RST, BL>(
         &mut self,
         display: &mut Display<SPI, DC, RST, BL>,
-    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>>
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>>
     where
         SPI: SpiDevice,
         DC: OutputPin,
@@ -151,7 +151,7 @@ impl TileFramebuffer {
     pub async fn flush_async<SPI, DC, RST, BL>(
         &mut self,
         display: &mut crate::AsyncDisplay<SPI, DC, RST, BL>,
-    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>>
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>>
     where
         SPI: embedded_hal_async::spi::SpiDevice,
         DC: OutputPin,
