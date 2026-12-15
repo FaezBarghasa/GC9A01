@@ -11,6 +11,12 @@ documentation = "https://docs.rs/GC9A01"
 readme = "README.md"
 keywords = ["gc9a01", "embedded-hal", "display", "no-std", "spi"]
 categories = ["embedded", "no-std", "hardware-support"]
+exclude = [
+    ".github/",
+    ".idea/",
+    ".evolver/",
+    "example/*/target/",
+]
 
 [package.metadata.docs.rs]
 all-features = true

@@ -345,6 +345,38 @@ where
         Ok(())
     }
 
+    /// Streams sparse/scattered pixels asynchronously.
+    pub async fn draw_iter_async<I>(
+        &mut self,
+        pixels: I,
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>>
+    where
+        I: IntoIterator<Item = embedded_graphics_core::Pixel<Rgb565>>,
+    {
+        let (width, height) = self.size();
+        let display_bounds = Rectangle::new(Point::zero(), Size::new(width as u32, height as u32));
+
+        for embedded_graphics_core::Pixel(coord, color) in pixels {
+            if display_bounds.contains(coord) {
+                let x = coord.x as u16;
+                let y = coord.y as u16;
+                crate::address_window::set_address_window_async(
+                    &mut self.iface,
+                    x,
+                    y,
+                    x,
+                    y,
+                    self.config.x_offset,
+                    self.config.y_offset,
+                )
+                .await?;
+                let bytes = crate::color::rgb565_to_bytes(color.into_storage());
+                self.iface.send_data(&bytes).await?;
+            }
+        }
+        Ok(())
+    }
+
     /// Releases the underlying SPI and GPIO peripherals.
     pub fn release(self) -> (SPI, DC, RST, BL) {
         (self.iface.spi, self.iface.dc, self.rst, self.bl)
@@ -397,5 +429,22 @@ mod tests {
         assert_eq!(spi.gram[1], Rgb565::new(11, 0, 0).into_storage());
         assert_eq!(spi.gram[240], Rgb565::new(14, 0, 0).into_storage());
         assert_eq!(spi.gram[241], Rgb565::new(15, 0, 0).into_storage());
+    }
+
+    #[test]
+    fn test_async_draw_iter_bounds() {
+        let dc_is_high = Cell::new(false);
+        let spi = GramOracleSpi::new(&dc_is_high);
+        let dc = SharedMockPin(&dc_is_high);
+        let mut display = AsyncDisplay::new(spi, dc, NoPin, NoPin, DisplayConfig::default());
+
+        let pixels = [
+            embedded_graphics_core::Pixel(Point::new(-1, 0), Rgb565::RED),
+            embedded_graphics_core::Pixel(Point::new(15, 25), Rgb565::GREEN),
+        ];
+        block_on(display.draw_iter_async(pixels)).unwrap();
+        let (spi, _, _, _) = display.release();
+        assert_eq!(spi.gram[25 * 240 + 15], Rgb565::GREEN.into_storage());
+        assert_eq!(spi.gram[0], 0);
     }
 }

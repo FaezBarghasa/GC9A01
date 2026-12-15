@@ -104,6 +104,16 @@ impl DisplayConfig {
         DisplayConfigBuilder::new()
     }
 
+    /// Validates that the display dimensions are non-zero.
+    pub const fn validate<SpiE, DcE, RstE, BlE>(
+        &self,
+    ) -> Result<(), crate::error::Error<SpiE, DcE, RstE, BlE>> {
+        if self.width == 0 || self.height == 0 {
+            return Err(crate::error::Error::InvalidConfig);
+        }
+        Ok(())
+    }
+
     /// Preset for the Waveshare 1.28" 240x240 round GC9A01 module (`BGR`, color inversion enabled).
     pub fn waveshare_128() -> Self {
         Self {
@@ -235,5 +245,19 @@ mod tests {
         // (240 - 169) / 2 = 35
         assert_eq!(safe_area.top_left.x, 35);
         assert_eq!(safe_area.top_left.y, 35);
+    }
+
+    #[test]
+    fn test_config_validate() {
+        assert!(
+            DisplayConfig::default()
+                .validate::<(), (), (), ()>()
+                .is_ok()
+        );
+        let zero = DisplayConfig::builder().with_size(0, 240).build();
+        assert_eq!(
+            zero.validate::<(), (), (), ()>(),
+            Err(crate::error::Error::InvalidConfig)
+        );
     }
 }

@@ -16,13 +16,14 @@ use embedded_graphics_core::{
     primitives::Rectangle,
 };
 use embedded_hal::digital::OutputPin;
-use embedded_hal::spi::SpiDevice;
+use embedded_hal::spi::{Operation, SpiDevice};
 
 const WIDTH: usize = 240;
 const HEIGHT: usize = 240;
 const TILE_SIZE: usize = 16;
 const TILES_X: usize = WIDTH / TILE_SIZE; // 15
 const TILES_Y: usize = HEIGHT / TILE_SIZE; // 15
+const STRIP_ROWS: usize = 4; // 4 * 480B = 1,920B stack staging per batched transaction
 
 /// A 240x240 `Rgb565` framebuffer with 16x16 dirty-tile tracking.
 ///
@@ -190,10 +191,11 @@ impl TileFramebuffer {
         RST: OutputPin,
         BL: Backlight,
     {
-        let mut row_buf = [0u8; WIDTH * 2];
+        let mut row_bufs = [[0u8; WIDTH * 2]; STRIP_ROWS];
 
         for (x0, y0, x1, y1) in self.dirty_spans(mask) {
             let span_px = (x1 - x0 + 1) as usize;
+            let row_bytes = span_px * 2;
             crate::address_window::set_address_window(
                 &mut display.iface,
                 x0,
@@ -205,13 +207,23 @@ impl TileFramebuffer {
             )?;
 
             display.iface.dc.set_high().map_err(Error::Dc)?;
-            for row in y0 as usize..=y1 as usize {
-                self.pack_row_be(row, x0 as usize, span_px, &mut row_buf);
+            let mut row = y0 as usize;
+            let y_end = y1 as usize;
+            while row <= y_end {
+                let batch = (y_end - row + 1).min(STRIP_ROWS);
+                for (i, buf) in row_bufs[..batch].iter_mut().enumerate() {
+                    self.pack_row_be(row + i, x0 as usize, span_px, buf);
+                }
+                let mut ops = [const { Operation::Write(&[]) }; STRIP_ROWS];
+                for i in 0..batch {
+                    ops[i] = Operation::Write(&row_bufs[i][..row_bytes]);
+                }
                 display
                     .iface
                     .spi
-                    .write(&row_buf[..span_px * 2])
+                    .transaction(&mut ops[..batch])
                     .map_err(Error::Spi)?;
+                row += batch;
             }
         }
 
@@ -264,10 +276,11 @@ impl TileFramebuffer {
         RST: OutputPin,
         BL: Backlight,
     {
-        let mut row_buf = [0u8; WIDTH * 2];
+        let mut row_bufs = [[0u8; WIDTH * 2]; STRIP_ROWS];
 
         for (x0, y0, x1, y1) in self.dirty_spans(mask) {
             let span_px = (x1 - x0 + 1) as usize;
+            let row_bytes = span_px * 2;
             crate::address_window::set_address_window_async(
                 &mut display.iface,
                 x0,
@@ -280,14 +293,24 @@ impl TileFramebuffer {
             .await?;
 
             display.iface.dc.set_high().map_err(Error::Dc)?;
-            for row in y0 as usize..=y1 as usize {
-                self.pack_row_be(row, x0 as usize, span_px, &mut row_buf);
+            let mut row = y0 as usize;
+            let y_end = y1 as usize;
+            while row <= y_end {
+                let batch = (y_end - row + 1).min(STRIP_ROWS);
+                for (i, buf) in row_bufs[..batch].iter_mut().enumerate() {
+                    self.pack_row_be(row + i, x0 as usize, span_px, buf);
+                }
+                let mut ops = [const { Operation::Write(&[]) }; STRIP_ROWS];
+                for i in 0..batch {
+                    ops[i] = Operation::Write(&row_bufs[i][..row_bytes]);
+                }
                 display
                     .iface
                     .spi
-                    .write(&row_buf[..span_px * 2])
+                    .transaction(&mut ops[..batch])
                     .await
                     .map_err(Error::Spi)?;
+                row += batch;
             }
         }
 
@@ -491,5 +514,44 @@ mod tests {
         fb.flush(&mut display).unwrap();
         let (spi, _, _, _) = display.release();
         assert_eq!(spi.transaction_count, 0);
+    }
+
+    #[test]
+    fn test_flush_circle_skips_corner_tiles() {
+        let mut slot = core::mem::MaybeUninit::<TileFramebuffer>::uninit();
+        let fb = TileFramebuffer::init_in_place(&mut slot);
+        fb.mark_all_clean();
+
+        // Corner pixel (0, 0) is completely outside circular aperture
+        fb.set_pixel(0, 0, Rgb565::RED);
+
+        let dc_is_high = Cell::new(false);
+        let spi = GramOracleSpi::new(&dc_is_high);
+        let dc = SharedMockPin(&dc_is_high);
+        let mut display = Display::new(spi, dc, NoPin, NoPin, DisplayConfig::default());
+
+        fb.flush_circle(&mut display).unwrap();
+        let (spi, _, _, _) = display.release();
+        assert_eq!(spi.transaction_count, 0);
+    }
+
+    #[cfg(feature = "async")]
+    #[test]
+    fn test_dirty_tile_flush_circle_async() {
+        let mut slot = core::mem::MaybeUninit::<TileFramebuffer>::uninit();
+        let fb = TileFramebuffer::init_in_place(&mut slot);
+        fb.mark_all_clean();
+        fb.set_pixel(0, 0, Rgb565::RED); // corner skipped
+        fb.set_pixel(120, 120, Rgb565::BLUE); // center flushed
+
+        let dc_is_high = Cell::new(false);
+        let spi = GramOracleSpi::new(&dc_is_high);
+        let dc = SharedMockPin(&dc_is_high);
+        let mut display = crate::AsyncDisplay::new(spi, dc, NoPin, NoPin, DisplayConfig::default());
+
+        crate::interface::test_utils::block_on(fb.flush_circle_async(&mut display)).unwrap();
+        let (spi, _, _, _) = display.release();
+        assert_eq!(spi.gram[0], 0);
+        assert_eq!(spi.gram[120 * 240 + 120], Rgb565::BLUE.into_storage());
     }
 }
