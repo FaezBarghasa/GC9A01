@@ -12,6 +12,9 @@ readme = "README.md"
 keywords = ["gc9a01", "embedded-hal", "display", "no-std", "spi"]
 categories = ["embedded", "no-std", "hardware-support"]
 
+[package.metadata.docs.rs]
+all-features = true
+
 [features]
 default = []
 std = ["slint?/std"]

@@ -2,7 +2,9 @@
 
 #[cfg(kani)]
 mod proofs {
+    use GC9A01::DisplayConfig;
     use GC9A01::circle::{CIRCLE_SPANS_240, VISIBLE_TILES_240, is_in_circle_240};
+    use GC9A01::color::rgb565_to_bytes;
 
     #[kani::proof]
     fn prove_circle_spans_symmetry_and_bounds() {
@@ -24,7 +26,6 @@ mod proofs {
         let idx = ty * 15 + tx;
         assert!(idx < 225);
         assert!(idx / 32 < 8);
-        // Corner tiles (0,0), (14,0), (0,14), (14,14) must be excluded
         if (tx == 0 || tx == 14) && (ty == 0 || ty == 14) {
             assert_eq!(VISIBLE_TILES_240[idx / 32] & (1 << (idx % 32)), 0);
         }
@@ -47,5 +48,39 @@ mod proofs {
         assert!(tile_idx < 225);
         assert!(tile_idx / 32 < 8);
         assert!((tile_idx % 32) < 32);
+    }
+
+    #[kani::proof]
+    fn prove_rgb565_be_roundtrip() {
+        let raw: u16 = kani::any();
+        let bytes = rgb565_to_bytes(raw);
+        let decoded = u16::from_be_bytes(bytes);
+        assert_eq!(decoded, raw);
+    }
+
+    #[kani::proof]
+    fn prove_inscribed_square_fits_inside_display() {
+        let w: u16 = kani::any();
+        let h: u16 = kani::any();
+        kani::assume(w >= 2 && w <= 1024 && h >= 2 && h <= 1024);
+
+        let config = DisplayConfig::builder().with_size(w, h).build();
+        let rect = config.safe_inscribed_square();
+
+        assert!(rect.top_left.x >= 0);
+        assert!(rect.top_left.y >= 0);
+        assert!((rect.top_left.x as u32) + rect.size.width <= w as u32);
+        assert!((rect.top_left.y as u32) + rect.size.height <= h as u32);
+    }
+
+    #[kani::proof]
+    fn prove_window_offset_checked_arithmetic() {
+        let x0: u16 = kani::any();
+        let x1: u16 = kani::any();
+        let x_off: u16 = kani::any();
+        kani::assume(x0 <= x1);
+        if let (Some(ax0), Some(ax1)) = (x0.checked_add(x_off), x1.checked_add(x_off)) {
+            assert!(ax0 <= ax1);
+        }
     }
 }

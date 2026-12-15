@@ -107,12 +107,17 @@ impl TileFramebuffer {
         (self.dirty[idx / 32] & (1u32 << (idx % 32))) != 0
     }
 
-    /// Sets a single pixel and marks its 16x16 tile dirty. Ignores out-of-bounds coordinates.
+    /// Sets a single pixel and marks its 16x16 tile dirty only if the color changed.
+    /// Ignores out-of-bounds coordinates.
     #[inline]
     pub fn set_pixel(&mut self, x: usize, y: usize, color: Rgb565) {
         if x < WIDTH && y < HEIGHT {
-            self.pixels[y * WIDTH + x] = color.into_storage();
-            self.mark_tile_dirty(x / TILE_SIZE, y / TILE_SIZE);
+            let idx = y * WIDTH + x;
+            let raw = color.into_storage();
+            if self.pixels[idx] != raw {
+                self.pixels[idx] = raw;
+                self.mark_tile_dirty(x / TILE_SIZE, y / TILE_SIZE);
+            }
         }
     }
 
@@ -352,8 +357,26 @@ impl DrawTarget for TileFramebuffer {
     }
 
     fn clear(&mut self, color: Self::Color) -> Result<(), Self::Error> {
-        self.pixels.fill(color.into_storage());
-        self.mark_all_dirty();
+        let raw = color.into_storage();
+        for ty in 0..TILES_Y {
+            for tx in 0..TILES_X {
+                let mut changed = false;
+                let x0 = tx * TILE_SIZE;
+                let y0 = ty * TILE_SIZE;
+                for y in y0..(y0 + TILE_SIZE) {
+                    let row = &mut self.pixels[y * WIDTH + x0..y * WIDTH + x0 + TILE_SIZE];
+                    for px in row.iter_mut() {
+                        if *px != raw {
+                            *px = raw;
+                            changed = true;
+                        }
+                    }
+                }
+                if changed {
+                    self.mark_tile_dirty(tx, ty);
+                }
+            }
+        }
         Ok(())
     }
 
@@ -370,15 +393,12 @@ impl DrawTarget for TileFramebuffer {
         let h = inter.size.height as usize;
 
         for y in y0..(y0 + h) {
-            self.pixels[y * WIDTH + x0..y * WIDTH + x0 + w].fill(raw);
-        }
-        let tx0 = x0 / TILE_SIZE;
-        let tx1 = (x0 + w - 1) / TILE_SIZE;
-        let ty0 = y0 / TILE_SIZE;
-        let ty1 = (y0 + h - 1) / TILE_SIZE;
-        for ty in ty0..=ty1 {
-            for tx in tx0..=tx1 {
-                self.mark_tile_dirty(tx, ty);
+            for x in x0..(x0 + w) {
+                let idx = y * WIDTH + x;
+                if self.pixels[idx] != raw {
+                    self.pixels[idx] = raw;
+                    self.mark_tile_dirty(x / TILE_SIZE, y / TILE_SIZE);
+                }
             }
         }
         Ok(())
@@ -447,5 +467,29 @@ mod tests {
         crate::interface::test_utils::block_on(fb.flush_async(&mut display)).unwrap();
         let (spi, _, _, _) = display.release();
         assert_eq!(spi.gram[100 * 240 + 100], Rgb565::RED.into_storage());
+    }
+
+    #[test]
+    fn test_lazy_update_skips_unchanged_pixels() {
+        let mut slot = core::mem::MaybeUninit::<TileFramebuffer>::uninit();
+        let fb = TileFramebuffer::init_in_place(&mut slot);
+        fb.mark_all_clean();
+
+        // Setting pixel/rect to BLACK (already 0) must not mark any tile dirty
+        fb.set_pixel(120, 120, Rgb565::BLACK);
+        fb.fill_solid(
+            &Rectangle::new(Point::new(10, 10), Size::new(32, 32)),
+            Rgb565::BLACK,
+        )
+        .unwrap();
+
+        let dc_is_high = Cell::new(false);
+        let spi = GramOracleSpi::new(&dc_is_high);
+        let dc = SharedMockPin(&dc_is_high);
+        let mut display = Display::new(spi, dc, NoPin, NoPin, DisplayConfig::default());
+
+        fb.flush(&mut display).unwrap();
+        let (spi, _, _, _) = display.release();
+        assert_eq!(spi.transaction_count, 0);
     }
 }
