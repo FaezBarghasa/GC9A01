@@ -26,7 +26,11 @@ const TILES_Y: usize = HEIGHT / TILE_SIZE; // 15
 
 /// A 240x240 `Rgb565` framebuffer with 16x16 dirty-tile tracking.
 ///
-/// Requires ~115.2 KB of static/stack RAM (`[u16; 57_600]`) and 32 bytes of dirty bitmask.
+/// # Memory Warning
+/// This struct is **115,232 bytes (~112.5 KB)** in size. Do **not** construct it on a
+/// small embedded task stack (e.g. `let fb = TileFramebuffer::new();` in debug builds).
+/// Store it in a `static` (`static mut FB: TileFramebuffer = TileFramebuffer::new();`) or
+/// initialize it in-place with [`TileFramebuffer::init_in_place`].
 pub struct TileFramebuffer {
     pixels: [u16; WIDTH * HEIGHT],
     dirty: [u32; 8], // 256 bits >= 225 tiles (15 * 15)
@@ -44,6 +48,19 @@ impl TileFramebuffer {
         Self {
             pixels: [0u16; WIDTH * HEIGHT],
             dirty: [u32::MAX; 8],
+        }
+    }
+
+    /// Initializes a `TileFramebuffer` in-place inside a `MaybeUninit` slot without
+    /// staging 115.2 KB on the stack (safe even in unoptimized debug builds).
+    pub fn init_in_place(slot: &mut core::mem::MaybeUninit<Self>) -> &mut Self {
+        let ptr = slot.as_mut_ptr();
+        // SAFETY: `TileFramebuffer` consists solely of `[u16; 57_600]` and `[u32; 8]`,
+        // which are valid when zero-initialized, and `ptr` is valid and aligned for `Self`.
+        unsafe {
+            core::ptr::write_bytes(ptr, 0, 1);
+            core::ptr::addr_of_mut!((*ptr).dirty).write([u32::MAX; 8]);
+            &mut *ptr
         }
     }
 
@@ -305,6 +322,16 @@ mod tests {
             display.iface.spi.gram[35 * 240 + 20],
             Rgb565::GREEN.into_storage()
         );
+    }
+
+    #[test]
+    fn test_init_in_place() {
+        let mut slot = core::mem::MaybeUninit::<TileFramebuffer>::uninit();
+        let fb = TileFramebuffer::init_in_place(&mut slot);
+        assert_eq!(fb.as_slice()[0], 0);
+        assert_eq!(fb.as_slice()[WIDTH * HEIGHT - 1], 0);
+        assert!(fb.is_tile_dirty(0, 0));
+        assert!(fb.is_tile_dirty(TILES_X - 1, TILES_Y - 1));
     }
 
     #[cfg(feature = "async")]

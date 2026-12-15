@@ -15,7 +15,6 @@ use embedded_graphics::{
     text::{Alignment, Text},
 };
 use embedded_hal_bus::spi::ExclusiveDevice;
-use esp_backtrace as _;
 use esp_hal::{
     delay::Delay,
     gpio::{Level, Output, OutputConfig},
@@ -26,6 +25,7 @@ use esp_hal::{
     },
     time::Rate,
 };
+use panic_halt as _;
 
 #[main]
 fn main() -> ! {

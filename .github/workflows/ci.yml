@@ -32,7 +32,11 @@ jobs:
         run: cargo check --lib --features async,framebuffer,defmt,slint-single-threaded --target thumbv7em-none-eabihf
       - name: Cross-Compile (Cortex-M3 no_std, minimal)
         run: cargo check --lib --no-default-features --target thumbv7m-none-eabi
-      - name: Cross-Compile (ESP32-C6 RISC-V no_std, all features)
-        run: cargo check --lib --all-features --target riscv32imac-unknown-none-elf
+      - name: Cross-Compile (ESP32-C6 RISC-V no_std, all embedded features)
+        run: cargo check --lib --features async,framebuffer,defmt,slint-single-threaded --target riscv32imac-unknown-none-elf
+      - name: Check STM32F103 Blue Pill Example
+        run: cargo check --manifest-path example/stm32f103-bluepill/Cargo.toml --target thumbv7m-none-eabi
+      - name: Check ESP32-C6 Example
+        run: cargo check --manifest-path example/esp32c6/Cargo.toml --target riscv32imac-unknown-none-elf
       - name: Docs Check
         run: RUSTDOCFLAGS="-D warnings" cargo doc --all-features --no-deps
