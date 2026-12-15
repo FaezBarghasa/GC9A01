@@ -28,8 +28,8 @@ jobs:
         run: cargo test --no-default-features
       - name: Host Unit & Property Tests (All Features)
         run: cargo test --all-features
-      - name: Cross-Compile (Cortex-M4F no_std, all features)
-        run: cargo check --lib --all-features --target thumbv7em-none-eabihf
+      - name: Cross-Compile (Cortex-M4F no_std, all embedded features)
+        run: cargo check --lib --features async,framebuffer,defmt,slint-single-threaded --target thumbv7em-none-eabihf
       - name: Cross-Compile (Cortex-M3 no_std, minimal)
         run: cargo check --lib --no-default-features --target thumbv7m-none-eabi
       - name: Cross-Compile (ESP32-C6 RISC-V no_std, all features)

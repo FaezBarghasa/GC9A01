@@ -27,6 +27,8 @@ embedded-graphics = "0.8"
 | `async` | Off | Enables `AsyncDisplay` and `TileFramebuffer::flush_async` via `embedded-hal-async`. |
 | `framebuffer` | Off | Enables `TileFramebuffer` with 16×16 dirty-tile tracking. |
 | `slint` | Off | Enables `SlintLineBuffer` (`slint` 1.19 `software_renderer::LineBufferProvider`). |
+| `slint-single-threaded` | Off | Enables `slint` + `slint/unsafe-single-threaded` for single-core `no_std` MCUs. |
+| `std` | Off | Enables `slint/std` for host/multi-threaded targets using `slint`. |
 | `defmt` | Off | Derives `defmt::Format` for `Error` and `NoPin`. |
 
 ## Quick Start (`embedded-hal` 1.0 `SpiDevice`)

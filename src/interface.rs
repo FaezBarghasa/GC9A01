@@ -399,6 +399,41 @@ pub(crate) mod test_utils {
             Ok(())
         }
     }
+
+    #[cfg(feature = "async")]
+    pub fn block_on<F: core::future::Future>(fut: F) -> F::Output {
+        use core::task::{Context, Poll, RawWaker, RawWakerVTable, Waker};
+        fn noop(_: *const ()) {}
+        fn clone(p: *const ()) -> RawWaker {
+            RawWaker::new(p, &VTABLE)
+        }
+        static VTABLE: RawWakerVTable = RawWakerVTable::new(clone, noop, noop, noop);
+        let waker = unsafe { Waker::from_raw(RawWaker::new(core::ptr::null(), &VTABLE)) };
+        let mut cx = Context::from_waker(&waker);
+        let mut fut = core::pin::pin!(fut);
+        match fut.as_mut().poll(&mut cx) {
+            Poll::Ready(v) => v,
+            Poll::Pending => panic!("async mock returned Poll::Pending"),
+        }
+    }
+
+    #[cfg(feature = "async")]
+    impl<'a> embedded_hal_async::spi::SpiDevice for GramOracleSpi<'a> {
+        async fn transaction(
+            &mut self,
+            operations: &mut [Operation<'_, u8>],
+        ) -> Result<(), Self::Error> {
+            embedded_hal::spi::SpiDevice::transaction(self, operations)
+        }
+    }
+
+    #[cfg(feature = "async")]
+    impl embedded_hal_async::delay::DelayNs for MockDelay {
+        async fn delay_ns(&mut self, _ns: u32) {}
+        async fn delay_ms(&mut self, ms: u32) {
+            self.delays_ms.push(ms);
+        }
+    }
 }
 
 #[cfg(test)]

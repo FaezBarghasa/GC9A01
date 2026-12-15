@@ -114,7 +114,7 @@ where
 
         self.display.iface.dc.set_high().map_err(Error::Dc)?;
 
-        let mut spi_buf = [0u8; 128];
+        let mut spi_buf = [0u8; 480];
         let mut idx = 0usize;
         for &Rgb565Pixel(px) in &self.line_buffer[start..end] {
             let [hi, lo] = px.to_be_bytes();

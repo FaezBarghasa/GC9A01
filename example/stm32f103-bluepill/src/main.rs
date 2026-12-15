@@ -60,9 +60,7 @@ fn main() -> ! {
     let mosi = gpioa.pa7.into_alternate_push_pull(&mut gpioa.crl);
 
     // Display control pins
-    // CS is unused directly in the library if we hold it low or manage it externally,
-    // but typically it needs to be configured as an output.
-    let mut _cs = gpioa.pa4.into_push_pull_output(&mut gpioa.crl);
+    let cs = gpioa.pa4.into_push_pull_output(&mut gpioa.crl);
     let dc = gpioa.pa3.into_push_pull_output(&mut gpioa.crl); // Data/Command pin
     let rst = gpioa.pa2.into_push_pull_output(&mut gpioa.crl); // Reset pin
     let bl = gpioa.pa1.into_push_pull_output(&mut gpioa.crl);  // Backlight pin
@@ -88,9 +86,11 @@ fn main() -> ! {
 
     let mut delay = Delay::new(cp.SYST, clocks);
 
+    let spi_device = embedded_hal_bus::spi::ExclusiveDevice::new_no_delay(spi, cs).unwrap();
+
     // Create the display instance with default configuration
     let config = DisplayConfig::default();
-    let mut display = Display::new(spi, dc, rst, bl, config);
+    let mut display = Display::new(spi_device, dc, rst, bl, config);
 
     // Initialize the display hardware (resets display and sends initialization commands)
     display.init(&mut delay).unwrap();

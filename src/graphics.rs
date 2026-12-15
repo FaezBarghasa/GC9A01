@@ -103,7 +103,7 @@ where
 
         self.iface.dc.set_high().map_err(Error::Dc)?;
 
-        let mut buf = [0u8; 128];
+        let mut buf = [0u8; 512];
         let mut idx = 0usize;
         let mut colors_iter = colors.into_iter();
 

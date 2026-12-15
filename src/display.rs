@@ -150,19 +150,28 @@ where
         }
 
         let color_u16 = color.into_storage();
-        for (y, &(x0, x1)) in crate::circle::CIRCLE_SPANS_240.iter().enumerate() {
-            let y = y as u16;
+        let spans = &crate::circle::CIRCLE_SPANS_240;
+        let mut y = 0usize;
+        while y < 240 {
+            let (x0, x1) = spans[y];
+            let y_start = y;
+            while y + 1 < 240 && spans[y + 1] == (x0, x1) {
+                y += 1;
+            }
+            let y_end = y;
             crate::address_window::set_address_window(
                 &mut self.iface,
                 x0 as u16,
-                y,
+                y_start as u16,
                 x1 as u16,
-                y,
+                y_end as u16,
                 self.config.x_offset,
                 self.config.y_offset,
             )?;
-            let count = (x1 as u32) - (x0 as u32) + 1;
-            self.iface.fill_pixels(color_u16, count)?;
+            let row_px = (x1 as u32) - (x0 as u32) + 1;
+            let total_px = row_px * ((y_end - y_start + 1) as u32);
+            self.iface.fill_pixels(color_u16, total_px)?;
+            y += 1;
         }
         Ok(())
     }

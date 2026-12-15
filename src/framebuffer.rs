@@ -306,4 +306,21 @@ mod tests {
             Rgb565::GREEN.into_storage()
         );
     }
+
+    #[cfg(feature = "async")]
+    #[test]
+    fn test_dirty_tile_flush_async() {
+        let mut fb = TileFramebuffer::new();
+        fb.mark_all_clean();
+        fb.set_pixel(100, 100, Rgb565::RED);
+
+        let dc_is_high = Cell::new(false);
+        let spi = GramOracleSpi::new(&dc_is_high);
+        let dc = SharedMockPin(&dc_is_high);
+        let mut display = crate::AsyncDisplay::new(spi, dc, NoPin, NoPin, DisplayConfig::default());
+
+        crate::interface::test_utils::block_on(fb.flush_async(&mut display)).unwrap();
+        let (spi, _, _, _) = display.release();
+        assert_eq!(spi.gram[100 * 240 + 100], Rgb565::RED.into_storage());
+    }
 }
