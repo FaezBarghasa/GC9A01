@@ -118,6 +118,30 @@ where
         Ok(())
     }
 
+    /// Updates the display orientation at runtime by writing `MADCTL`.
+    pub fn set_orientation(
+        &mut self,
+        orientation: Orientation,
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
+        self.config.orientation = orientation;
+        let madctl = orientation.madctl_bits() | self.config.color_order.bgr_bit();
+        self.iface
+            .send_command_data(crate::commands::MADCTL, &[madctl])
+    }
+
+    /// Enables or disables hardware color inversion at runtime (`INVON` / `INVOFF`).
+    pub fn set_invert_colors(
+        &mut self,
+        invert: bool,
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
+        self.config.invert_colors = invert;
+        if invert {
+            self.iface.send_command(crate::commands::INVON)
+        } else {
+            self.iface.send_command(crate::commands::INVOFF)
+        }
+    }
+
     /// Fills the entire display with a single solid color.
     pub fn clear(&mut self, color: Rgb565) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
         let (width, height) = self.size();
@@ -150,28 +174,17 @@ where
         }
 
         let color_u16 = color.into_storage();
-        let spans = &crate::circle::CIRCLE_SPANS_240;
-        let mut y = 0usize;
-        while y < 240 {
-            let (x0, x1) = spans[y];
-            let y_start = y;
-            while y + 1 < 240 && spans[y + 1] == (x0, x1) {
-                y += 1;
-            }
-            let y_end = y;
+        for (x0, y0, x1, y1, pixel_count) in crate::circle::CircleBandIter::new() {
             crate::address_window::set_address_window(
                 &mut self.iface,
-                x0 as u16,
-                y_start as u16,
-                x1 as u16,
-                y_end as u16,
+                x0,
+                y0,
+                x1,
+                y1,
                 self.config.x_offset,
                 self.config.y_offset,
             )?;
-            let row_px = (x1 as u32) - (x0 as u32) + 1;
-            let total_px = row_px * ((y_end - y_start + 1) as u32);
-            self.iface.fill_pixels(color_u16, total_px)?;
-            y += 1;
+            self.iface.fill_pixels(color_u16, pixel_count)?;
         }
         Ok(())
     }
@@ -293,6 +306,29 @@ mod tests {
         assert_eq!(
             display.iface.spi.cmd_log.last().unwrap().0,
             crate::commands::DISPON
+        );
+    }
+
+    #[test]
+    fn test_runtime_orientation_and_inversion() {
+        let dc_is_high = Cell::new(false);
+        let spi = GramOracleSpi::new(&dc_is_high);
+        let dc = SharedMockPin(&dc_is_high);
+        let mut display = Display::new(spi, dc, NoPin, NoPin, DisplayConfig::default());
+
+        display
+            .set_orientation(Orientation::LandscapeRight)
+            .unwrap();
+        assert_eq!(display.size(), (240, 240));
+        assert_eq!(
+            *display.iface.spi.cmd_log.last().unwrap(),
+            (crate::commands::MADCTL, std::vec![0x60])
+        );
+
+        display.set_invert_colors(true).unwrap();
+        assert_eq!(
+            display.iface.spi.cmd_log.last().unwrap().0,
+            crate::commands::INVON
         );
     }
 }

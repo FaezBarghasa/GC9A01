@@ -118,6 +118,31 @@ where
         Ok(())
     }
 
+    /// Updates the display orientation at runtime by writing `MADCTL`.
+    pub async fn set_orientation(
+        &mut self,
+        orientation: Orientation,
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
+        self.config.orientation = orientation;
+        let madctl = orientation.madctl_bits() | self.config.color_order.bgr_bit();
+        self.iface
+            .send_command_data(crate::commands::MADCTL, &[madctl])
+            .await
+    }
+
+    /// Enables or disables hardware color inversion at runtime (`INVON` / `INVOFF`).
+    pub async fn set_invert_colors(
+        &mut self,
+        invert: bool,
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
+        self.config.invert_colors = invert;
+        if invert {
+            self.iface.send_command(crate::commands::INVON).await
+        } else {
+            self.iface.send_command(crate::commands::INVOFF).await
+        }
+    }
+
     /// Fills the entire display asynchronously with a single solid color.
     pub async fn clear(&mut self, color: Rgb565) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
         let (width, height) = self.size();
@@ -153,29 +178,18 @@ where
         }
 
         let color_u16 = color.into_storage();
-        let spans = &crate::circle::CIRCLE_SPANS_240;
-        let mut y = 0usize;
-        while y < 240 {
-            let (x0, x1) = spans[y];
-            let y_start = y;
-            while y + 1 < 240 && spans[y + 1] == (x0, x1) {
-                y += 1;
-            }
-            let y_end = y;
+        for (x0, y0, x1, y1, pixel_count) in crate::circle::CircleBandIter::new() {
             crate::address_window::set_address_window_async(
                 &mut self.iface,
-                x0 as u16,
-                y_start as u16,
-                x1 as u16,
-                y_end as u16,
+                x0,
+                y0,
+                x1,
+                y1,
                 self.config.x_offset,
                 self.config.y_offset,
             )
             .await?;
-            let row_px = (x1 as u32) - (x0 as u32) + 1;
-            let total_px = row_px * ((y_end - y_start + 1) as u32);
-            self.iface.fill_pixels(color_u16, total_px).await?;
-            y += 1;
+            self.iface.fill_pixels(color_u16, pixel_count).await?;
         }
         Ok(())
     }
@@ -250,59 +264,12 @@ where
         self.iface.dc.set_high().map_err(Error::Dc)?;
 
         let mut buf = [0u8; 512];
-        let mut idx = 0usize;
-        let mut colors_iter = colors.into_iter();
-
-        if intersection == area {
-            let total = (area.size.width as usize) * (area.size.height as usize);
-            for color in colors_iter.take(total) {
-                let bytes = crate::color::rgb565_to_bytes(color.into_storage());
-                buf[idx] = bytes[0];
-                buf[idx + 1] = bytes[1];
-                idx += 2;
-                if idx == buf.len() {
-                    self.iface.spi.write(&buf).await.map_err(Error::Spi)?;
-                    idx = 0;
-                }
-            }
-        } else {
-            let area_x0 = area.top_left.x;
-            let area_y0 = area.top_left.y;
-            let w = area.size.width as i32;
-            let h = area.size.height as i32;
-
-            'outer: for y in 0..h {
-                let py = area_y0 + y;
-                let row_visible = py >= intersection.top_left.y
-                    && py < intersection.top_left.y + intersection.size.height as i32;
-
-                for x in 0..w {
-                    let Some(color) = colors_iter.next() else {
-                        break 'outer;
-                    };
-                    if row_visible {
-                        let px = area_x0 + x;
-                        if px >= intersection.top_left.x
-                            && px < intersection.top_left.x + intersection.size.width as i32
-                        {
-                            let bytes = crate::color::rgb565_to_bytes(color.into_storage());
-                            buf[idx] = bytes[0];
-                            buf[idx + 1] = bytes[1];
-                            idx += 2;
-                            if idx == buf.len() {
-                                self.iface.spi.write(&buf).await.map_err(Error::Spi)?;
-                                idx = 0;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if idx > 0 {
+        let mut chunker =
+            crate::graphics::ClippedChunker::new(&area, &intersection, colors.into_iter());
+        while let Some(len) = chunker.next_chunk(&mut buf) {
             self.iface
                 .spi
-                .write(&buf[..idx])
+                .write(&buf[..len])
                 .await
                 .map_err(Error::Spi)?;
         }

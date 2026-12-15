@@ -53,3 +53,5 @@ pub use error::{DisplayError, Error};
 pub use framebuffer::TileFramebuffer;
 #[cfg(feature = "slint")]
 pub use slint_adapter::SlintLineBuffer;
+#[cfg(all(feature = "slint", feature = "framebuffer"))]
+pub use slint_adapter::SlintTileFramebuffer;

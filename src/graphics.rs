@@ -11,6 +11,93 @@ use embedded_graphics_core::{
 };
 use embedded_hal::{digital::OutputPin, spi::SpiDevice};
 
+/// Shared clipping + 512-byte big-endian RGB565 chunker used by both sync and async `fill_contiguous`.
+pub(crate) struct ClippedChunker<I> {
+    area_x0: i32,
+    area_y0: i32,
+    area_w: i32,
+    area_h: i32,
+    inter_x0: i32,
+    inter_x1: i32,
+    inter_y0: i32,
+    inter_y1: i32,
+    unclipped: bool,
+    remaining_unclipped: usize,
+    y: i32,
+    x: i32,
+    colors: I,
+}
+
+impl<I: Iterator<Item = Rgb565>> ClippedChunker<I> {
+    pub(crate) fn new(area: &Rectangle, intersection: &Rectangle, colors: I) -> Self {
+        let unclipped = intersection == area;
+        let remaining_unclipped = if unclipped {
+            (area.size.width as usize) * (area.size.height as usize)
+        } else {
+            0
+        };
+        Self {
+            area_x0: area.top_left.x,
+            area_y0: area.top_left.y,
+            area_w: area.size.width as i32,
+            area_h: area.size.height as i32,
+            inter_x0: intersection.top_left.x,
+            inter_x1: intersection.top_left.x + intersection.size.width as i32,
+            inter_y0: intersection.top_left.y,
+            inter_y1: intersection.top_left.y + intersection.size.height as i32,
+            unclipped,
+            remaining_unclipped,
+            y: 0,
+            x: 0,
+            colors,
+        }
+    }
+
+    pub(crate) fn next_chunk(&mut self, buf: &mut [u8; 512]) -> Option<usize> {
+        let mut idx = 0usize;
+
+        if self.unclipped {
+            while self.remaining_unclipped > 0 && idx < buf.len() {
+                let color = self.colors.next()?;
+                let bytes = crate::color::rgb565_to_bytes(color.into_storage());
+                buf[idx] = bytes[0];
+                buf[idx + 1] = bytes[1];
+                idx += 2;
+                self.remaining_unclipped -= 1;
+            }
+            return if idx > 0 { Some(idx) } else { None };
+        }
+
+        while self.y < self.area_h {
+            let py = self.area_y0 + self.y;
+            let row_visible = py >= self.inter_y0 && py < self.inter_y1;
+
+            while self.x < self.area_w {
+                let Some(color) = self.colors.next() else {
+                    self.y = self.area_h;
+                    return if idx > 0 { Some(idx) } else { None };
+                };
+                let px = self.area_x0 + self.x;
+                self.x += 1;
+
+                if row_visible && px >= self.inter_x0 && px < self.inter_x1 {
+                    let bytes = crate::color::rgb565_to_bytes(color.into_storage());
+                    buf[idx] = bytes[0];
+                    buf[idx + 1] = bytes[1];
+                    idx += 2;
+                    if idx == buf.len() {
+                        return Some(idx);
+                    }
+                }
+            }
+            self.x = 0;
+            self.y += 1;
+        }
+
+        if idx > 0 { Some(idx) } else { None }
+    }
+}
+
 impl<SPI, DC, RST, BL> OriginDimensions for Display<SPI, DC, RST, BL>
 where
     SPI: SpiDevice,
@@ -71,9 +158,6 @@ where
     }
 
     /// High-performance bulk pixel transfer for both unclipped and partially clipped rectangles.
-    ///
-    /// Uses a single `set_address_window` for the clipped intersection and streams all
-    /// visible pixels through a 128-byte chunk buffer.
     fn fill_contiguous<I>(&mut self, area: &Rectangle, colors: I) -> Result<(), Self::Error>
     where
         I: IntoIterator<Item = Self::Color>,
@@ -104,59 +188,9 @@ where
         self.iface.dc.set_high().map_err(Error::Dc)?;
 
         let mut buf = [0u8; 512];
-        let mut idx = 0usize;
-        let mut colors_iter = colors.into_iter();
-
-        if intersection == *area {
-            // Fast path: all pixels in `area` are within bounds.
-            let total = (area.size.width as usize) * (area.size.height as usize);
-            for color in colors_iter.take(total) {
-                let bytes = crate::color::rgb565_to_bytes(color.into_storage());
-                buf[idx] = bytes[0];
-                buf[idx + 1] = bytes[1];
-                idx += 2;
-                if idx == buf.len() {
-                    self.iface.spi.write(&buf).map_err(Error::Spi)?;
-                    idx = 0;
-                }
-            }
-        } else {
-            // Clipped path: single address window, skip off-screen pixels while streaming visible ones.
-            let area_x0 = area.top_left.x;
-            let area_y0 = area.top_left.y;
-            let w = area.size.width as i32;
-            let h = area.size.height as i32;
-
-            'outer: for y in 0..h {
-                let py = area_y0 + y;
-                let row_visible = py >= intersection.top_left.y
-                    && py < intersection.top_left.y + intersection.size.height as i32;
-
-                for x in 0..w {
-                    let Some(color) = colors_iter.next() else {
-                        break 'outer;
-                    };
-                    if row_visible {
-                        let px = area_x0 + x;
-                        if px >= intersection.top_left.x
-                            && px < intersection.top_left.x + intersection.size.width as i32
-                        {
-                            let bytes = crate::color::rgb565_to_bytes(color.into_storage());
-                            buf[idx] = bytes[0];
-                            buf[idx + 1] = bytes[1];
-                            idx += 2;
-                            if idx == buf.len() {
-                                self.iface.spi.write(&buf).map_err(Error::Spi)?;
-                                idx = 0;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if idx > 0 {
-            self.iface.spi.write(&buf[..idx]).map_err(Error::Spi)?;
+        let mut chunker = ClippedChunker::new(area, &intersection, colors.into_iter());
+        while let Some(len) = chunker.next_chunk(&mut buf) {
+            self.iface.spi.write(&buf[..len]).map_err(Error::Spi)?;
         }
 
         Ok(())
@@ -169,6 +203,7 @@ mod tests {
     use crate::config::DisplayConfig;
     use crate::interface::test_utils::{GramOracleSpi, MockPin, SharedMockPin};
     use core::cell::Cell;
+    use embedded_graphics_core::pixelcolor::RgbColor;
 
     #[test]
     fn test_fill_contiguous_clipped_uses_single_window() {
@@ -183,13 +218,11 @@ mod tests {
             DisplayConfig::default(),
         );
 
-        // 10x10 rectangle starting at (-5, -5): only 5x5 (25 pixels) are on-screen at (0..5, 0..5).
         let area = Rectangle::new(Point::new(-5, -5), Size::new(10, 10));
         let colors = (0..100).map(|i| Rgb565::new((i % 32) as u8, 0, 0));
 
         display.fill_contiguous(&area, colors).unwrap();
 
-        // Must have issued CASET, RASET, RAMWR exactly ONCE.
         let caset_count = display
             .iface
             .spi
@@ -199,7 +232,6 @@ mod tests {
             .count();
         assert_eq!(caset_count, 1);
 
-        // Verify visible pixels at (0..5, 0..5) match rows 5..10, cols 5..10 of input.
         for y in 0..5usize {
             for x in 0..5usize {
                 let src_idx = (y + 5) * 10 + (x + 5);
@@ -207,5 +239,34 @@ mod tests {
                 assert_eq!(display.iface.spi.gram[y * 240 + x], expected);
             }
         }
+    }
+
+    #[test]
+    fn test_draw_iter_bounds_and_pixels() {
+        let dc_is_high = Cell::new(false);
+        let spi = GramOracleSpi::new(&dc_is_high);
+        let dc = SharedMockPin(&dc_is_high);
+        let mut display = Display::new(
+            spi,
+            dc,
+            MockPin::new(),
+            MockPin::new(),
+            DisplayConfig::default(),
+        );
+
+        let pixels = [
+            Pixel(Point::new(-1, 0), Rgb565::RED),
+            Pixel(Point::new(240, 10), Rgb565::RED),
+            Pixel(Point::new(10, 20), Rgb565::GREEN),
+            Pixel(Point::new(239, 239), Rgb565::BLUE),
+        ];
+
+        display.draw_iter(pixels).unwrap();
+
+        let (spi, _, _, _) = display.release();
+        assert_eq!(spi.gram[20 * 240 + 10], Rgb565::GREEN.into_storage());
+        assert_eq!(spi.gram[239 * 240 + 239], Rgb565::BLUE.into_storage());
+        // Out-of-bounds pixels must not corrupt (0, 0)
+        assert_eq!(spi.gram[0], 0);
     }
 }

@@ -47,10 +47,10 @@ where
     RST: OutputPin,
     BL: Backlight,
 {
-    /// Creates a new Slint line-buffer adapter without circular bezel clipping.
+    /// Creates a new Slint line-buffer adapter for a 240px scanline without circular clipping.
     pub fn new(
         display: &'a mut Display<SPI, DC, RST, BL>,
-        line_buffer: &'a mut [Rgb565Pixel],
+        line_buffer: &'a mut [Rgb565Pixel; 240],
     ) -> Self {
         Self {
             display,
@@ -60,11 +60,11 @@ where
         }
     }
 
-    /// Creates a new Slint line-buffer adapter that clips each scanline to
+    /// Creates a new Slint line-buffer adapter for a 240px scanline that clips each row to
     /// [`CIRCLE_SPANS_240`], skipping pixels hidden behind the round 240px bezel.
     pub fn new_circular(
         display: &'a mut Display<SPI, DC, RST, BL>,
-        line_buffer: &'a mut [Rgb565Pixel],
+        line_buffer: &'a mut [Rgb565Pixel; 240],
     ) -> Self {
         Self {
             display,
@@ -72,6 +72,24 @@ where
             circular_clip: true,
             last_error: None,
         }
+    }
+
+    /// Creates a Slint line-buffer adapter from a dynamic slice, returning `Error::InvalidConfig`
+    /// if `line_buffer.len() < display.size().0 as usize`.
+    pub fn try_from_slice(
+        display: &'a mut Display<SPI, DC, RST, BL>,
+        line_buffer: &'a mut [Rgb565Pixel],
+        circular_clip: bool,
+    ) -> Result<Self, DisplayError<SPI, DC, RST, BL>> {
+        if line_buffer.len() < display.size().0 as usize {
+            return Err(Error::InvalidConfig);
+        }
+        Ok(Self {
+            display,
+            line_buffer,
+            circular_clip,
+            last_error: None,
+        })
     }
 
     /// Takes the first SPI/DC error encountered during rendering, if any.
@@ -170,6 +188,49 @@ where
     }
 }
 
+/// Bridges Slint's `software_renderer` line-by-line output into a [`crate::TileFramebuffer`],
+/// allowing non-blocking [`crate::TileFramebuffer::flush_async`] over DMA.
+#[cfg(feature = "framebuffer")]
+pub struct SlintTileFramebuffer<'a> {
+    fb: &'a mut crate::TileFramebuffer,
+    row_buf: [Rgb565Pixel; 240],
+}
+
+#[cfg(feature = "framebuffer")]
+impl<'a> SlintTileFramebuffer<'a> {
+    /// Creates a new adapter writing Slint scanlines into `fb`.
+    pub const fn new(fb: &'a mut crate::TileFramebuffer) -> Self {
+        Self {
+            fb,
+            row_buf: [Rgb565Pixel(0); 240],
+        }
+    }
+}
+
+#[cfg(feature = "framebuffer")]
+impl LineBufferProvider for SlintTileFramebuffer<'_> {
+    type TargetPixel = Rgb565Pixel;
+
+    fn process_line(
+        &mut self,
+        line: usize,
+        range: Range<usize>,
+        render_fn: impl FnOnce(&mut [Self::TargetPixel]),
+    ) {
+        if line >= 240 || range.end > 240 || range.is_empty() {
+            return;
+        }
+        render_fn(&mut self.row_buf[range.clone()]);
+        for x in range {
+            self.fb.set_pixel(
+                x,
+                line,
+                embedded_graphics_core::pixelcolor::raw::RawU16::new(self.row_buf[x].0).into(),
+            );
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -202,5 +263,32 @@ mod tests {
         assert_eq!(spi.gram[109], 0xF800);
         assert_eq!(spi.gram[130], 0xF800);
         assert_eq!(spi.gram[131], 0);
+    }
+
+    #[test]
+    fn test_slint_try_from_slice_rejects_short_buffer() {
+        let dc_is_high = Cell::new(false);
+        let spi = GramOracleSpi::new(&dc_is_high);
+        let dc = SharedMockPin(&dc_is_high);
+        let mut display = Display::new(spi, dc, NoPin, NoPin, DisplayConfig::default());
+
+        let mut short_buf = [Rgb565Pixel(0); 100];
+        let res = SlintLineBuffer::try_from_slice(&mut display, &mut short_buf, false);
+        assert!(matches!(res, Err(Error::InvalidConfig)));
+    }
+
+    #[cfg(feature = "framebuffer")]
+    #[test]
+    fn test_slint_tile_framebuffer_marks_dirty_tiles() {
+        let mut slot = core::mem::MaybeUninit::<crate::TileFramebuffer>::uninit();
+        let fb = crate::TileFramebuffer::init_in_place(&mut slot);
+        fb.mark_all_clean();
+
+        let mut adapter = SlintTileFramebuffer::new(fb);
+        adapter.process_line(16, 32..48, |buf| {
+            buf.fill(Rgb565Pixel(0x07E0));
+        });
+
+        assert_eq!(fb.as_slice()[16 * 240 + 32], 0x07E0);
     }
 }

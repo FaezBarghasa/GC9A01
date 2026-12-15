@@ -54,6 +54,47 @@ pub const fn is_in_circle_240(x: u16, y: u16) -> bool {
     x >= x0 as u16 && x <= x1 as u16
 }
 
+/// Iterator yielding coalesced rectangular bands `(x0, y0, x1, y1, pixel_count)`
+/// for [`CIRCLE_SPANS_240`], merging consecutive rows with identical horizontal bounds.
+pub(crate) struct CircleBandIter {
+    y: usize,
+}
+
+impl CircleBandIter {
+    #[inline]
+    pub(crate) const fn new() -> Self {
+        Self { y: 0 }
+    }
+}
+
+impl Iterator for CircleBandIter {
+    type Item = (u16, u16, u16, u16, u32);
+
+    #[inline]
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.y >= 240 {
+            return None;
+        }
+        let (x0, x1) = CIRCLE_SPANS_240[self.y];
+        let y_start = self.y;
+        while self.y + 1 < 240 && CIRCLE_SPANS_240[self.y + 1] == (x0, x1) {
+            self.y += 1;
+        }
+        let y_end = self.y;
+        self.y += 1;
+
+        let row_px = (x1 as u32) - (x0 as u32) + 1;
+        let pixel_count = row_px * ((y_end - y_start + 1) as u32);
+        Some((
+            x0 as u16,
+            y_start as u16,
+            x1 as u16,
+            y_end as u16,
+            pixel_count,
+        ))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

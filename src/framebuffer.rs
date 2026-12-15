@@ -100,6 +100,24 @@ impl TileFramebuffer {
         &self.pixels
     }
 
+    #[inline]
+    fn pack_row_be(&self, row: usize, x0: usize, span_px: usize, out: &mut [u8; WIDTH * 2]) {
+        let src_start = row * WIDTH + x0;
+        for i in 0..span_px {
+            let [hi, lo] = self.pixels[src_start + i].to_be_bytes();
+            out[i * 2] = hi;
+            out[i * 2 + 1] = lo;
+        }
+    }
+
+    fn dirty_spans(&self) -> DirtySpanIter<'_> {
+        DirtySpanIter {
+            fb: self,
+            tx: 0,
+            ty: 0,
+        }
+    }
+
     /// Flushes all dirty tiles to a blocking [`Display`], coalescing horizontal tile runs.
     pub fn flush<SPI, DC, RST, BL>(
         &mut self,
@@ -113,49 +131,26 @@ impl TileFramebuffer {
     {
         let mut row_buf = [0u8; WIDTH * 2];
 
-        for ty in 0..TILES_Y {
-            let mut tx = 0;
-            while tx < TILES_X {
-                if !self.is_tile_dirty(tx, ty) {
-                    tx += 1;
-                    continue;
-                }
-                let start_tx = tx;
-                while tx < TILES_X && self.is_tile_dirty(tx, ty) {
-                    tx += 1;
-                }
-                let end_tx = tx - 1;
+        for (x0, y0, x1, y1) in self.dirty_spans() {
+            let span_px = (x1 - x0 + 1) as usize;
+            crate::address_window::set_address_window(
+                &mut display.iface,
+                x0,
+                y0,
+                x1,
+                y1,
+                display.config.x_offset,
+                display.config.y_offset,
+            )?;
 
-                let x0 = (start_tx * TILE_SIZE) as u16;
-                let y0 = (ty * TILE_SIZE) as u16;
-                let x1 = ((end_tx + 1) * TILE_SIZE - 1) as u16;
-                let y1 = ((ty + 1) * TILE_SIZE - 1) as u16;
-                let span_px = (x1 - x0 + 1) as usize;
-
-                crate::address_window::set_address_window(
-                    &mut display.iface,
-                    x0,
-                    y0,
-                    x1,
-                    y1,
-                    display.config.x_offset,
-                    display.config.y_offset,
-                )?;
-
-                display.iface.dc.set_high().map_err(Error::Dc)?;
-                for row in y0 as usize..=y1 as usize {
-                    let src_start = row * WIDTH + x0 as usize;
-                    for i in 0..span_px {
-                        let [hi, lo] = self.pixels[src_start + i].to_be_bytes();
-                        row_buf[i * 2] = hi;
-                        row_buf[i * 2 + 1] = lo;
-                    }
-                    display
-                        .iface
-                        .spi
-                        .write(&row_buf[..span_px * 2])
-                        .map_err(Error::Spi)?;
-                }
+            display.iface.dc.set_high().map_err(Error::Dc)?;
+            for row in y0 as usize..=y1 as usize {
+                self.pack_row_be(row, x0 as usize, span_px, &mut row_buf);
+                display
+                    .iface
+                    .spi
+                    .write(&row_buf[..span_px * 2])
+                    .map_err(Error::Spi)?;
             }
         }
 
@@ -177,56 +172,67 @@ impl TileFramebuffer {
     {
         let mut row_buf = [0u8; WIDTH * 2];
 
-        for ty in 0..TILES_Y {
-            let mut tx = 0;
-            while tx < TILES_X {
-                if !self.is_tile_dirty(tx, ty) {
-                    tx += 1;
-                    continue;
-                }
-                let start_tx = tx;
-                while tx < TILES_X && self.is_tile_dirty(tx, ty) {
-                    tx += 1;
-                }
-                let end_tx = tx - 1;
+        for (x0, y0, x1, y1) in self.dirty_spans() {
+            let span_px = (x1 - x0 + 1) as usize;
+            crate::address_window::set_address_window_async(
+                &mut display.iface,
+                x0,
+                y0,
+                x1,
+                y1,
+                display.config.x_offset,
+                display.config.y_offset,
+            )
+            .await?;
 
-                let x0 = (start_tx * TILE_SIZE) as u16;
-                let y0 = (ty * TILE_SIZE) as u16;
-                let x1 = ((end_tx + 1) * TILE_SIZE - 1) as u16;
-                let y1 = ((ty + 1) * TILE_SIZE - 1) as u16;
-                let span_px = (x1 - x0 + 1) as usize;
-
-                crate::address_window::set_address_window_async(
-                    &mut display.iface,
-                    x0,
-                    y0,
-                    x1,
-                    y1,
-                    display.config.x_offset,
-                    display.config.y_offset,
-                )
-                .await?;
-
-                display.iface.dc.set_high().map_err(Error::Dc)?;
-                for row in y0 as usize..=y1 as usize {
-                    let src_start = row * WIDTH + x0 as usize;
-                    for i in 0..span_px {
-                        let [hi, lo] = self.pixels[src_start + i].to_be_bytes();
-                        row_buf[i * 2] = hi;
-                        row_buf[i * 2 + 1] = lo;
-                    }
-                    display
-                        .iface
-                        .spi
-                        .write(&row_buf[..span_px * 2])
-                        .await
-                        .map_err(Error::Spi)?;
-                }
+            display.iface.dc.set_high().map_err(Error::Dc)?;
+            for row in y0 as usize..=y1 as usize {
+                self.pack_row_be(row, x0 as usize, span_px, &mut row_buf);
+                display
+                    .iface
+                    .spi
+                    .write(&row_buf[..span_px * 2])
+                    .await
+                    .map_err(Error::Spi)?;
             }
         }
 
         self.mark_all_clean();
         Ok(())
+    }
+}
+
+struct DirtySpanIter<'a> {
+    fb: &'a TileFramebuffer,
+    tx: usize,
+    ty: usize,
+}
+
+impl Iterator for DirtySpanIter<'_> {
+    type Item = (u16, u16, u16, u16);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        while self.ty < TILES_Y {
+            while self.tx < TILES_X {
+                if !self.fb.is_tile_dirty(self.tx, self.ty) {
+                    self.tx += 1;
+                    continue;
+                }
+                let start_tx = self.tx;
+                while self.tx < TILES_X && self.fb.is_tile_dirty(self.tx, self.ty) {
+                    self.tx += 1;
+                }
+                let end_tx = self.tx - 1;
+                let x0 = (start_tx * TILE_SIZE) as u16;
+                let y0 = (self.ty * TILE_SIZE) as u16;
+                let x1 = ((end_tx + 1) * TILE_SIZE - 1) as u16;
+                let y1 = ((self.ty + 1) * TILE_SIZE - 1) as u16;
+                return Some((x0, y0, x1, y1));
+            }
+            self.tx = 0;
+            self.ty += 1;
+        }
+        None
     }
 }
 
