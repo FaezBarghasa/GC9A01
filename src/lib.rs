@@ -1,15 +1,14 @@
 #![no_std]
 #![allow(non_snake_case)]
-#![warn(missing_docs)]
+#![deny(missing_docs)]
 
-//! A highly optimized, `no_std` driver for the GC9A01 240x240 SPI TFT display.
-//! Uses `embedded-hal` 1.x, `embedded-graphics-core` 0.4, and optional `embedded-hal-async`.
+//! A zero-allocation, `no_std` driver for the GC9A01 240x240 round SPI TFT display.
+//! Uses `embedded-hal` 1.x, `embedded-graphics-core` 0.4, and optional `embedded-hal-async` & `slint`.
 
 #[cfg(test)]
 extern crate std;
 
-/// Address window configuration helpers.
-pub mod address_window;
+pub(crate) mod address_window;
 /// Non-blocking async `GC9A01` display driver (`--features async`).
 #[cfg(feature = "async")]
 pub mod async_display;
@@ -30,17 +29,15 @@ pub mod error;
 /// Zero-allocation dirty-tile framebuffer (`--features framebuffer`).
 #[cfg(feature = "framebuffer")]
 pub mod framebuffer;
-/// `embedded-graphics-core` `DrawTarget` integration.
-pub mod graphics;
-/// Display initialization sequence.
-pub mod init;
-/// SPI and GPIO interface abstraction.
-pub mod interface;
-/// Hardware reset sequence helpers.
-pub mod reset;
-/// Slint `software_renderer::LineBufferProvider` adapter (`--features slint`).
+pub(crate) mod graphics;
+pub(crate) mod init;
+pub(crate) mod interface;
+pub(crate) mod reset;
+/// Slint `software_renderer::LineBufferProvider` adapters (`--features slint`).
 #[cfg(feature = "slint")]
 pub mod slint_adapter;
+/// Tearing-effect (`TE`) V-Sync synchronization helpers.
+pub mod tearing;
 
 // Re-export core types for easy access
 #[cfg(feature = "async")]

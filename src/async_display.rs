@@ -100,7 +100,7 @@ where
         self.bl.set_on(false).map_err(Error::Backlight)?;
         self.iface.send_command(crate::commands::DISPOFF).await?;
         self.iface.send_command(crate::commands::SLPIN).await?;
-        delay.delay_ms(120).await;
+        delay.delay_ms(self.config.sleep_wait_ms).await;
         Ok(())
     }
 
@@ -141,6 +141,74 @@ where
         } else {
             self.iface.send_command(crate::commands::INVOFF).await
         }
+    }
+
+    /// Enables or disables 8-color low-power idle mode (`IDMON` / `IDMOFF`).
+    pub async fn set_idle_mode(
+        &mut self,
+        idle: bool,
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
+        if idle {
+            self.iface.send_command(crate::commands::IDMON).await
+        } else {
+            self.iface.send_command(crate::commands::IDMOFF).await
+        }
+    }
+
+    /// Forces all pixels on (`ALLPON`) or off (`ALLPOFF`) without altering GRAM.
+    pub async fn set_all_pixels(&mut self, on: bool) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
+        if on {
+            self.iface.send_command(crate::commands::ALLPON).await
+        } else {
+            self.iface.send_command(crate::commands::ALLPOFF).await
+        }
+    }
+
+    /// Defines the hardware vertical scrolling regions (`VSCRDEF`).
+    pub async fn set_vertical_scroll_definition(
+        &mut self,
+        top_fixed: u16,
+        scroll_area: u16,
+        bottom_fixed: u16,
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
+        let [t0, t1] = top_fixed.to_be_bytes();
+        let [s0, s1] = scroll_area.to_be_bytes();
+        let [b0, b1] = bottom_fixed.to_be_bytes();
+        self.iface
+            .send_command_data(crate::commands::VSCRDEF, &[t0, t1, s0, s1, b0, b1])
+            .await
+    }
+
+    /// Sets the hardware vertical scroll start address (`VSCRSADD`).
+    pub async fn set_vertical_scroll_offset(
+        &mut self,
+        offset: u16,
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
+        self.iface
+            .send_command_data(crate::commands::VSCRSADD, &offset.to_be_bytes())
+            .await
+    }
+
+    /// Activates partial display mode for rows `y0..=y1` (`PTLAR` + `PTLON`).
+    pub async fn set_partial_area(
+        &mut self,
+        y0: u16,
+        y1: u16,
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
+        if y0 > y1 {
+            return Err(Error::OutOfBounds);
+        }
+        let [s0, s1] = y0.to_be_bytes();
+        let [e0, e1] = y1.to_be_bytes();
+        self.iface
+            .send_command_data(crate::commands::PTLAR, &[s0, s1, e0, e1])
+            .await?;
+        self.iface.send_command(crate::commands::PTLON).await
+    }
+
+    /// Exits partial display mode (`NORON`).
+    pub async fn exit_partial_mode(&mut self) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
+        self.iface.send_command(crate::commands::NORON).await
     }
 
     /// Fills the entire display asynchronously with a single solid color.

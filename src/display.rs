@@ -100,7 +100,7 @@ where
         self.bl.set_on(false).map_err(Error::Backlight)?;
         self.iface.send_command(crate::commands::DISPOFF)?;
         self.iface.send_command(crate::commands::SLPIN)?;
-        delay.delay_ms(120);
+        delay.delay_ms(self.config.sleep_wait_ms);
         Ok(())
     }
 
@@ -140,6 +140,68 @@ where
         } else {
             self.iface.send_command(crate::commands::INVOFF)
         }
+    }
+
+    /// Enables or disables 8-color low-power idle mode (`IDMON` / `IDMOFF`).
+    pub fn set_idle_mode(&mut self, idle: bool) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
+        if idle {
+            self.iface.send_command(crate::commands::IDMON)
+        } else {
+            self.iface.send_command(crate::commands::IDMOFF)
+        }
+    }
+
+    /// Forces all pixels on (`ALLPON`) or off (`ALLPOFF`) without altering GRAM.
+    pub fn set_all_pixels(&mut self, on: bool) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
+        if on {
+            self.iface.send_command(crate::commands::ALLPON)
+        } else {
+            self.iface.send_command(crate::commands::ALLPOFF)
+        }
+    }
+
+    /// Defines the hardware vertical scrolling regions (`VSCRDEF`).
+    pub fn set_vertical_scroll_definition(
+        &mut self,
+        top_fixed: u16,
+        scroll_area: u16,
+        bottom_fixed: u16,
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
+        let [t0, t1] = top_fixed.to_be_bytes();
+        let [s0, s1] = scroll_area.to_be_bytes();
+        let [b0, b1] = bottom_fixed.to_be_bytes();
+        self.iface
+            .send_command_data(crate::commands::VSCRDEF, &[t0, t1, s0, s1, b0, b1])
+    }
+
+    /// Sets the hardware vertical scroll start address (`VSCRSADD`).
+    pub fn set_vertical_scroll_offset(
+        &mut self,
+        offset: u16,
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
+        self.iface
+            .send_command_data(crate::commands::VSCRSADD, &offset.to_be_bytes())
+    }
+
+    /// Activates partial display mode for rows `y0..=y1` (`PTLAR` + `PTLON`).
+    pub fn set_partial_area(
+        &mut self,
+        y0: u16,
+        y1: u16,
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
+        if y0 > y1 {
+            return Err(Error::OutOfBounds);
+        }
+        let [s0, s1] = y0.to_be_bytes();
+        let [e0, e1] = y1.to_be_bytes();
+        self.iface
+            .send_command_data(crate::commands::PTLAR, &[s0, s1, e0, e1])?;
+        self.iface.send_command(crate::commands::PTLON)
+    }
+
+    /// Exits partial display mode and returns to normal full-screen mode (`NORON`).
+    pub fn exit_partial_mode(&mut self) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
+        self.iface.send_command(crate::commands::NORON)
     }
 
     /// Fills the entire display with a single solid color.
@@ -329,6 +391,38 @@ mod tests {
         assert_eq!(
             display.iface.spi.cmd_log.last().unwrap().0,
             crate::commands::INVON
+        );
+    }
+
+    #[test]
+    fn test_silicon_modes_idle_scroll_partial() {
+        let dc_is_high = Cell::new(false);
+        let spi = GramOracleSpi::new(&dc_is_high);
+        let dc = SharedMockPin(&dc_is_high);
+        let mut display = Display::new(spi, dc, NoPin, NoPin, DisplayConfig::default());
+
+        display.set_idle_mode(true).unwrap();
+        assert_eq!(
+            display.iface.spi.cmd_log.last().unwrap().0,
+            crate::commands::IDMON
+        );
+
+        display.set_vertical_scroll_definition(10, 220, 10).unwrap();
+        display.set_vertical_scroll_offset(40).unwrap();
+        assert_eq!(
+            *display.iface.spi.cmd_log.last().unwrap(),
+            (crate::commands::VSCRSADD, std::vec![0x00, 0x28])
+        );
+
+        display.set_partial_area(20, 100).unwrap();
+        assert_eq!(
+            display.iface.spi.cmd_log.last().unwrap().0,
+            crate::commands::PTLON
+        );
+        display.exit_partial_mode().unwrap();
+        assert_eq!(
+            display.iface.spi.cmd_log.last().unwrap().0,
+            crate::commands::NORON
         );
     }
 }

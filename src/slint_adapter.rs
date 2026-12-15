@@ -16,16 +16,22 @@ use slint::platform::software_renderer::{LineBufferProvider, Rgb565Pixel};
 /// Bridges Slint's `software_renderer` line-by-line output to a [`Display`].
 ///
 /// # Example
-/// ```rust,ignore
+/// ```rust
 /// use GC9A01::{Display, DisplayConfig, NoPin, SlintLineBuffer};
-/// use slint::platform::software_renderer::Rgb565Pixel;
+/// use embedded_hal::spi::{ErrorType, Operation, SpiDevice};
+/// use slint::platform::software_renderer::{LineBufferProvider, Rgb565Pixel};
 ///
+/// struct DummySpi;
+/// impl ErrorType for DummySpi { type Error = core::convert::Infallible; }
+/// impl SpiDevice for DummySpi {
+///     fn transaction(&mut self, _: &mut [Operation<'_, u8>]) -> Result<(), Self::Error> { Ok(()) }
+/// }
+///
+/// let mut display = Display::new(DummySpi, NoPin, NoPin, NoPin, DisplayConfig::default());
 /// let mut line_buf = [Rgb565Pixel(0); 240];
 /// let mut adapter = SlintLineBuffer::new_circular(&mut display, &mut line_buf);
-/// renderer.render_by_line(&mut adapter);
-/// if let Some(err) = adapter.take_error() {
-///     // Handle SPI / DC error
-/// }
+/// adapter.process_line(120, 0..240, |buf| buf.fill(Rgb565Pixel(0xFFFF)));
+/// assert!(adapter.take_error().is_none());
 /// ```
 pub struct SlintLineBuffer<'a, SPI, DC, RST, BL>
 where
@@ -37,6 +43,7 @@ where
     display: &'a mut Display<SPI, DC, RST, BL>,
     line_buffer: &'a mut [Rgb565Pixel],
     circular_clip: bool,
+    last_span: Option<(usize, usize, usize)>,
     last_error: Option<DisplayError<SPI, DC, RST, BL>>,
 }
 
@@ -56,6 +63,7 @@ where
             display,
             line_buffer,
             circular_clip: false,
+            last_span: None,
             last_error: None,
         }
     }
@@ -70,6 +78,7 @@ where
             display,
             line_buffer,
             circular_clip: true,
+            last_span: None,
             last_error: None,
         }
     }
@@ -88,6 +97,7 @@ where
             display,
             line_buffer,
             circular_clip,
+            last_span: None,
             last_error: None,
         })
     }
@@ -117,20 +127,27 @@ where
         }
 
         if start >= end {
+            self.last_span = None;
             return Ok(());
         }
 
-        set_address_window(
-            &mut self.display.iface,
-            start as u16,
-            line as u16,
-            (end - 1) as u16,
-            line as u16,
-            self.display.config.x_offset,
-            self.display.config.y_offset,
-        )?;
+        let contiguous = self
+            .last_span
+            .is_some_and(|(pl, ps, pe)| line == pl + 1 && start == ps && end == pe);
 
-        self.display.iface.dc.set_high().map_err(Error::Dc)?;
+        if !contiguous {
+            set_address_window(
+                &mut self.display.iface,
+                start as u16,
+                line as u16,
+                (end - 1) as u16,
+                height - 1,
+                self.display.config.x_offset,
+                self.display.config.y_offset,
+            )?;
+            self.display.iface.dc.set_high().map_err(Error::Dc)?;
+        }
+        self.last_span = Some((line, start, end));
 
         let mut spi_buf = [0u8; 480];
         let mut idx = 0usize;

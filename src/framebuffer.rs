@@ -110,12 +110,19 @@ impl TileFramebuffer {
         }
     }
 
-    fn dirty_spans(&self) -> DirtySpanIter<'_> {
+    fn dirty_spans(&self, mask: [u32; 8]) -> DirtySpanIter<'_> {
         DirtySpanIter {
             fb: self,
+            mask,
             tx: 0,
             ty: 0,
         }
+    }
+
+    #[inline]
+    fn is_masked_dirty(&self, mask: &[u32; 8], tx: usize, ty: usize) -> bool {
+        let idx = ty * TILES_X + tx;
+        ((self.dirty[idx / 32] & mask[idx / 32]) & (1u32 << (idx % 32))) != 0
     }
 
     /// Flushes all dirty tiles to a blocking [`Display`], coalescing horizontal tile runs.
@@ -129,9 +136,37 @@ impl TileFramebuffer {
         RST: OutputPin,
         BL: Backlight,
     {
+        self.flush_masked(display, [u32::MAX; 8])
+    }
+
+    /// Flushes only dirty tiles that intersect the 240px circular aperture ([`crate::circle::VISIBLE_TILES_240`]).
+    pub fn flush_circle<SPI, DC, RST, BL>(
+        &mut self,
+        display: &mut Display<SPI, DC, RST, BL>,
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>>
+    where
+        SPI: SpiDevice,
+        DC: OutputPin,
+        RST: OutputPin,
+        BL: Backlight,
+    {
+        self.flush_masked(display, crate::circle::VISIBLE_TILES_240)
+    }
+
+    fn flush_masked<SPI, DC, RST, BL>(
+        &mut self,
+        display: &mut Display<SPI, DC, RST, BL>,
+        mask: [u32; 8],
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>>
+    where
+        SPI: SpiDevice,
+        DC: OutputPin,
+        RST: OutputPin,
+        BL: Backlight,
+    {
         let mut row_buf = [0u8; WIDTH * 2];
 
-        for (x0, y0, x1, y1) in self.dirty_spans() {
+        for (x0, y0, x1, y1) in self.dirty_spans(mask) {
             let span_px = (x1 - x0 + 1) as usize;
             crate::address_window::set_address_window(
                 &mut display.iface,
@@ -154,7 +189,9 @@ impl TileFramebuffer {
             }
         }
 
-        self.mark_all_clean();
+        for i in 0..8 {
+            self.dirty[i] &= !mask[i];
+        }
         Ok(())
     }
 
@@ -170,9 +207,40 @@ impl TileFramebuffer {
         RST: OutputPin,
         BL: Backlight,
     {
+        self.flush_masked_async(display, [u32::MAX; 8]).await
+    }
+
+    /// Flushes only dirty tiles intersecting the circular aperture asynchronously.
+    #[cfg(feature = "async")]
+    pub async fn flush_circle_async<SPI, DC, RST, BL>(
+        &mut self,
+        display: &mut crate::AsyncDisplay<SPI, DC, RST, BL>,
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>>
+    where
+        SPI: embedded_hal_async::spi::SpiDevice,
+        DC: OutputPin,
+        RST: OutputPin,
+        BL: Backlight,
+    {
+        self.flush_masked_async(display, crate::circle::VISIBLE_TILES_240)
+            .await
+    }
+
+    #[cfg(feature = "async")]
+    async fn flush_masked_async<SPI, DC, RST, BL>(
+        &mut self,
+        display: &mut crate::AsyncDisplay<SPI, DC, RST, BL>,
+        mask: [u32; 8],
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>>
+    where
+        SPI: embedded_hal_async::spi::SpiDevice,
+        DC: OutputPin,
+        RST: OutputPin,
+        BL: Backlight,
+    {
         let mut row_buf = [0u8; WIDTH * 2];
 
-        for (x0, y0, x1, y1) in self.dirty_spans() {
+        for (x0, y0, x1, y1) in self.dirty_spans(mask) {
             let span_px = (x1 - x0 + 1) as usize;
             crate::address_window::set_address_window_async(
                 &mut display.iface,
@@ -197,13 +265,16 @@ impl TileFramebuffer {
             }
         }
 
-        self.mark_all_clean();
+        for i in 0..8 {
+            self.dirty[i] &= !mask[i];
+        }
         Ok(())
     }
 }
 
 struct DirtySpanIter<'a> {
     fb: &'a TileFramebuffer,
+    mask: [u32; 8],
     tx: usize,
     ty: usize,
 }
@@ -214,12 +285,12 @@ impl Iterator for DirtySpanIter<'_> {
     fn next(&mut self) -> Option<Self::Item> {
         while self.ty < TILES_Y {
             while self.tx < TILES_X {
-                if !self.fb.is_tile_dirty(self.tx, self.ty) {
+                if !self.fb.is_masked_dirty(&self.mask, self.tx, self.ty) {
                     self.tx += 1;
                     continue;
                 }
                 let start_tx = self.tx;
-                while self.tx < TILES_X && self.fb.is_tile_dirty(self.tx, self.ty) {
+                while self.tx < TILES_X && self.fb.is_masked_dirty(&self.mask, self.tx, self.ty) {
                     self.tx += 1;
                 }
                 let end_tx = self.tx - 1;

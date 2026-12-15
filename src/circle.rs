@@ -8,6 +8,39 @@
 /// inside the 240px-diameter circular aperture centered at `(119.5, 119.5)`.
 pub const CIRCLE_SPANS_240: [(u8, u8); 240] = compute_circle_spans_240();
 
+/// Bitmask of 16x16 tiles (15x15 grid = 225 bits) that intersect [`CIRCLE_SPANS_240`].
+/// Tiles completely outside the circular bezel have their bit cleared to `0`.
+pub const VISIBLE_TILES_240: [u32; 8] = compute_visible_tiles_240();
+
+const fn compute_visible_tiles_240() -> [u32; 8] {
+    let mut mask = [0u32; 8];
+    let mut ty = 0usize;
+    while ty < 15 {
+        let mut tx = 0usize;
+        while tx < 15 {
+            let tile_x0 = (tx * 16) as u8;
+            let tile_x1 = (tx * 16 + 15) as u8;
+            let mut visible = false;
+            let mut dy = 0usize;
+            while dy < 16 {
+                let (cx0, cx1) = CIRCLE_SPANS_240[ty * 16 + dy];
+                if cx1 >= tile_x0 && cx0 <= tile_x1 {
+                    visible = true;
+                    break;
+                }
+                dy += 1;
+            }
+            if visible {
+                let idx = ty * 15 + tx;
+                mask[idx / 32] |= 1u32 << (idx % 32);
+            }
+            tx += 1;
+        }
+        ty += 1;
+    }
+    mask
+}
+
 /// Total number of visible pixels inside [`CIRCLE_SPANS_240`].
 pub const CIRCLE_VISIBLE_PIXELS_240: u32 = {
     let mut total = 0u32;
@@ -107,6 +140,10 @@ mod tests {
         assert_eq!(CIRCLE_SPANS_240[120], (0, 239));
         // Should be strictly less than 57,600 and close to pi * 120^2 (~45,239)
         const { assert!(CIRCLE_VISIBLE_PIXELS_240 > 45_000 && CIRCLE_VISIBLE_PIXELS_240 < 45_500) };
+        // Corner tile (0, 0) is outside circle; center tile (7, 7) is inside
+        assert_eq!(VISIBLE_TILES_240[0] & 1, 0);
+        let center_idx = 7 * 15 + 7;
+        assert_ne!(VISIBLE_TILES_240[center_idx / 32] & (1 << (center_idx % 32)), 0);
     }
 
     #[test]

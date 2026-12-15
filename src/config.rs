@@ -75,6 +75,8 @@ pub struct DisplayConfig {
     pub reset_after_ms: u32,
     /// Delay after issuing `SLPOUT` (ms).
     pub slpout_wait_ms: u32,
+    /// Delay after issuing `SLPIN` (ms).
+    pub sleep_wait_ms: u32,
 }
 
 impl Default for DisplayConfig {
@@ -91,6 +93,7 @@ impl Default for DisplayConfig {
             reset_duration_ms: 10,
             reset_after_ms: 120,
             slpout_wait_ms: 120,
+            sleep_wait_ms: 120,
         }
     }
 }
@@ -99,6 +102,20 @@ impl DisplayConfig {
     /// Starts a new builder for customizing the display configuration.
     pub fn builder() -> DisplayConfigBuilder {
         DisplayConfigBuilder::new()
+    }
+
+    /// Preset for the Waveshare 1.28" 240x240 round GC9A01 module (`BGR`, color inversion enabled).
+    pub fn waveshare_128() -> Self {
+        Self {
+            color_order: ColorOrder::Bgr,
+            invert_colors: true,
+            ..Self::default()
+        }
+    }
+
+    /// Preset for generic 240x240 round GC9A01 breakout boards (`BGR`, color inversion enabled).
+    pub fn generic_240() -> Self {
+        Self::waveshare_128()
     }
 
     /// Calculates the largest perfectly inscribed 1:1 square that fits inside the
