@@ -38,6 +38,9 @@ pub mod init;
 pub mod interface;
 /// Hardware reset sequence helpers.
 pub mod reset;
+/// Slint `software_renderer::LineBufferProvider` adapter (`--features slint`).
+#[cfg(feature = "slint")]
+pub mod slint_adapter;
 
 // Re-export core types for easy access
 #[cfg(feature = "async")]
@@ -45,6 +48,8 @@ pub use async_display::AsyncDisplay;
 pub use backlight::{Backlight, NoPin};
 pub use config::{ColorOrder, DisplayConfig, Orientation};
 pub use display::Display;
-pub use error::Error;
+pub use error::{DisplayError, Error};
 #[cfg(feature = "framebuffer")]
 pub use framebuffer::TileFramebuffer;
+#[cfg(feature = "slint")]
+pub use slint_adapter::SlintLineBuffer;

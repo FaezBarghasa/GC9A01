@@ -1,0 +1,206 @@
+//! Slint `software_renderer::LineBufferProvider` adapter for `GC9A01` (Slint 1.19+).
+//!
+//! Enables zero-heap, line-by-line rendering from Slint's `MinimalSoftwareWindow`
+//! directly to the GC9A01 over SPI using a small stack line buffer (e.g. `[Rgb565Pixel; 240]`).
+
+use crate::address_window::set_address_window;
+use crate::backlight::Backlight;
+use crate::circle::CIRCLE_SPANS_240;
+use crate::display::Display;
+use crate::error::{DisplayError, Error};
+use core::ops::Range;
+use embedded_hal::digital::OutputPin;
+use embedded_hal::spi::SpiDevice;
+use slint::platform::software_renderer::{LineBufferProvider, Rgb565Pixel};
+
+/// Bridges Slint's `software_renderer` line-by-line output to a [`Display`].
+///
+/// # Example
+/// ```rust,ignore
+/// use GC9A01::{Display, DisplayConfig, NoPin, SlintLineBuffer};
+/// use slint::platform::software_renderer::Rgb565Pixel;
+///
+/// let mut line_buf = [Rgb565Pixel(0); 240];
+/// let mut adapter = SlintLineBuffer::new_circular(&mut display, &mut line_buf);
+/// renderer.render_by_line(&mut adapter);
+/// if let Some(err) = adapter.take_error() {
+///     // Handle SPI / DC error
+/// }
+/// ```
+pub struct SlintLineBuffer<'a, SPI, DC, RST, BL>
+where
+    SPI: SpiDevice,
+    DC: OutputPin,
+    RST: OutputPin,
+    BL: Backlight,
+{
+    display: &'a mut Display<SPI, DC, RST, BL>,
+    line_buffer: &'a mut [Rgb565Pixel],
+    circular_clip: bool,
+    last_error: Option<DisplayError<SPI, DC, RST, BL>>,
+}
+
+impl<'a, SPI, DC, RST, BL> SlintLineBuffer<'a, SPI, DC, RST, BL>
+where
+    SPI: SpiDevice,
+    DC: OutputPin,
+    RST: OutputPin,
+    BL: Backlight,
+{
+    /// Creates a new Slint line-buffer adapter without circular bezel clipping.
+    pub fn new(
+        display: &'a mut Display<SPI, DC, RST, BL>,
+        line_buffer: &'a mut [Rgb565Pixel],
+    ) -> Self {
+        Self {
+            display,
+            line_buffer,
+            circular_clip: false,
+            last_error: None,
+        }
+    }
+
+    /// Creates a new Slint line-buffer adapter that clips each scanline to
+    /// [`CIRCLE_SPANS_240`], skipping pixels hidden behind the round 240px bezel.
+    pub fn new_circular(
+        display: &'a mut Display<SPI, DC, RST, BL>,
+        line_buffer: &'a mut [Rgb565Pixel],
+    ) -> Self {
+        Self {
+            display,
+            line_buffer,
+            circular_clip: true,
+            last_error: None,
+        }
+    }
+
+    /// Takes the first SPI/DC error encountered during rendering, if any.
+    pub fn take_error(&mut self) -> Option<DisplayError<SPI, DC, RST, BL>> {
+        self.last_error.take()
+    }
+
+    fn flush_line(
+        &mut self,
+        line: usize,
+        range: Range<usize>,
+    ) -> Result<(), DisplayError<SPI, DC, RST, BL>> {
+        let (width, height) = self.display.size();
+        if line >= height as usize || range.is_empty() {
+            return Ok(());
+        }
+
+        let mut start = range.start.min(width as usize);
+        let mut end = range.end.min(width as usize);
+
+        if self.circular_clip && width == 240 && height == 240 {
+            let (cx0, cx1) = CIRCLE_SPANS_240[line];
+            start = start.max(cx0 as usize);
+            end = end.min(cx1 as usize + 1);
+        }
+
+        if start >= end {
+            return Ok(());
+        }
+
+        set_address_window(
+            &mut self.display.iface,
+            start as u16,
+            line as u16,
+            (end - 1) as u16,
+            line as u16,
+            self.display.config.x_offset,
+            self.display.config.y_offset,
+        )?;
+
+        self.display.iface.dc.set_high().map_err(Error::Dc)?;
+
+        let mut spi_buf = [0u8; 128];
+        let mut idx = 0usize;
+        for &Rgb565Pixel(px) in &self.line_buffer[start..end] {
+            let [hi, lo] = px.to_be_bytes();
+            spi_buf[idx] = hi;
+            spi_buf[idx + 1] = lo;
+            idx += 2;
+            if idx == spi_buf.len() {
+                self.display.iface.spi.write(&spi_buf).map_err(Error::Spi)?;
+                idx = 0;
+            }
+        }
+        if idx > 0 {
+            self.display
+                .iface
+                .spi
+                .write(&spi_buf[..idx])
+                .map_err(Error::Spi)?;
+        }
+
+        Ok(())
+    }
+}
+
+impl<SPI, DC, RST, BL> LineBufferProvider for SlintLineBuffer<'_, SPI, DC, RST, BL>
+where
+    SPI: SpiDevice,
+    DC: OutputPin,
+    RST: OutputPin,
+    BL: Backlight,
+{
+    type TargetPixel = Rgb565Pixel;
+
+    fn process_line(
+        &mut self,
+        line: usize,
+        range: Range<usize>,
+        render_fn: impl FnOnce(&mut [Self::TargetPixel]),
+    ) {
+        if range.end > self.line_buffer.len() {
+            if self.last_error.is_none() {
+                self.last_error = Some(Error::OutOfBounds);
+            }
+            return;
+        }
+
+        render_fn(&mut self.line_buffer[range.clone()]);
+
+        if let Err(err) = self.flush_line(line, range)
+            && self.last_error.is_none()
+        {
+            self.last_error = Some(err);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::backlight::NoPin;
+    use crate::config::DisplayConfig;
+    use crate::interface::test_utils::{GramOracleSpi, SharedMockPin};
+    use core::cell::Cell;
+
+    #[test]
+    fn test_slint_line_buffer_circular_clips_corners() {
+        let dc_is_high = Cell::new(false);
+        let spi = GramOracleSpi::new(&dc_is_high);
+        let dc = SharedMockPin(&dc_is_high);
+        let mut display = Display::new(spi, dc, NoPin, NoPin, DisplayConfig::default());
+
+        let mut line_buf = [Rgb565Pixel(0); 240];
+        let mut adapter = SlintLineBuffer::new_circular(&mut display, &mut line_buf);
+
+        // Line 0 has visible circular span (109..=130). Fill entire row with 0xF800 (Red).
+        adapter.process_line(0, 0..240, |buf| {
+            buf.fill(Rgb565Pixel(0xF800));
+        });
+        assert!(adapter.take_error().is_none());
+
+        let (spi, _, _, _) = display.release();
+        // Corner (0, 0) and (108, 0) must not be written
+        assert_eq!(spi.gram[0], 0);
+        assert_eq!(spi.gram[108], 0);
+        // Inside circle (109, 0) and (130, 0) must be 0xF800
+        assert_eq!(spi.gram[109], 0xF800);
+        assert_eq!(spi.gram[130], 0xF800);
+        assert_eq!(spi.gram[131], 0);
+    }
+}
