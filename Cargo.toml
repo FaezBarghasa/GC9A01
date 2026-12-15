@@ -32,6 +32,9 @@ slint = { version = "1.19", default-features = false, features = ["compat-1-2", 
 criterion = "0.8"
 proptest = "1.5"
 
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
 [[bench]]
 name = "clear_bench"
 harness = false

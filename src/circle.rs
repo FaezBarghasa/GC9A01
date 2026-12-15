@@ -143,7 +143,10 @@ mod tests {
         // Corner tile (0, 0) is outside circle; center tile (7, 7) is inside
         assert_eq!(VISIBLE_TILES_240[0] & 1, 0);
         let center_idx = 7 * 15 + 7;
-        assert_ne!(VISIBLE_TILES_240[center_idx / 32] & (1 << (center_idx % 32)), 0);
+        assert_ne!(
+            VISIBLE_TILES_240[center_idx / 32] & (1 << (center_idx % 32)),
+            0
+        );
     }
 
     #[test]

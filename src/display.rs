@@ -15,6 +15,24 @@ use embedded_hal::spi::SpiDevice;
 ///
 /// Decouples `DC`, `RST`, and `BL` pin types so each may originate from a different
 /// peripheral or [`crate::backlight::NoPin`].
+///
+/// # Example
+/// ```rust
+/// use GC9A01::{Display, DisplayConfig, NoPin, Orientation};
+/// use embedded_graphics_core::pixelcolor::{Rgb565, RgbColor};
+/// use embedded_hal::spi::{ErrorType, Operation, SpiDevice};
+///
+/// struct DummySpi;
+/// impl ErrorType for DummySpi { type Error = core::convert::Infallible; }
+/// impl SpiDevice for DummySpi {
+///     fn transaction(&mut self, _: &mut [Operation<'_, u8>]) -> Result<(), Self::Error> { Ok(()) }
+/// }
+///
+/// let mut display = Display::new(DummySpi, NoPin, NoPin, NoPin, DisplayConfig::waveshare_128());
+/// display.clear_circle(Rgb565::BLACK).unwrap();
+/// display.set_orientation(Orientation::LandscapeRight).unwrap();
+/// display.set_idle_mode(true).unwrap();
+/// ```
 pub struct Display<SPI, DC, RST, BL> {
     pub(crate) iface: SpiInterface<SPI, DC>,
     pub(crate) rst: RST,

@@ -31,6 +31,26 @@ const TILES_Y: usize = HEIGHT / TILE_SIZE; // 15
 /// small embedded task stack (e.g. `let fb = TileFramebuffer::new();` in debug builds).
 /// Store it in a `static` (`static mut FB: TileFramebuffer = TileFramebuffer::new();`) or
 /// initialize it in-place with [`TileFramebuffer::init_in_place`].
+///
+/// # Example
+/// ```rust
+/// use GC9A01::{Display, DisplayConfig, NoPin, TileFramebuffer};
+/// use embedded_graphics_core::pixelcolor::{Rgb565, RgbColor};
+/// use embedded_hal::spi::{ErrorType, Operation, SpiDevice};
+///
+/// struct DummySpi;
+/// impl ErrorType for DummySpi { type Error = core::convert::Infallible; }
+/// impl SpiDevice for DummySpi {
+///     fn transaction(&mut self, _: &mut [Operation<'_, u8>]) -> Result<(), Self::Error> { Ok(()) }
+/// }
+///
+/// let mut slot = core::mem::MaybeUninit::<TileFramebuffer>::uninit();
+/// let fb = TileFramebuffer::init_in_place(&mut slot);
+/// fb.mark_all_clean();
+/// fb.set_pixel(120, 120, Rgb565::RED);
+/// let mut display = Display::new(DummySpi, NoPin, NoPin, NoPin, DisplayConfig::default());
+/// fb.flush_circle(&mut display).unwrap();
+/// ```
 pub struct TileFramebuffer {
     pixels: [u16; WIDTH * HEIGHT],
     dirty: [u32; 8], // 256 bits >= 225 tiles (15 * 15)
@@ -80,6 +100,7 @@ impl TileFramebuffer {
         self.dirty[idx / 32] |= 1u32 << (idx % 32);
     }
 
+    #[cfg(test)]
     #[inline]
     fn is_tile_dirty(&self, tx: usize, ty: usize) -> bool {
         let idx = ty * TILES_X + tx;
