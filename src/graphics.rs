@@ -153,6 +153,11 @@ where
     }
 
     #[inline]
+    fn clear(&mut self, color: Self::Color) -> Result<(), Self::Error> {
+        self.clear(color)
+    }
+
+    #[inline]
     fn fill_solid(&mut self, area: &Rectangle, color: Self::Color) -> Result<(), Self::Error> {
         self.fill_solid(*area, color)
     }

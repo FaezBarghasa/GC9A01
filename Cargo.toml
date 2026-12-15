@@ -37,6 +37,7 @@ slint = { version = "1.19", default-features = false, features = [
 
 [dev-dependencies]
 criterion = "0.8"
+embedded-graphics = "0.8"
 proptest = "1.5"
 
 [lints.rust]

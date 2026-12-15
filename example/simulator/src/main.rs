@@ -9,10 +9,11 @@ use GC9A01::{
 use core::cell::Cell;
 use core::convert::Infallible;
 use embedded_graphics::{
+    image::{Image, ImageRaw},
     mono_font::{MonoTextStyle, ascii::FONT_10X20},
-    pixelcolor::{Rgb565, raw::RawU16},
+    pixelcolor::{Rgb565, raw::BigEndian, raw::RawU16},
     prelude::*,
-    primitives::{Circle, PrimitiveStyle, Rectangle},
+    primitives::{Circle, Line, PrimitiveStyle, Rectangle, RoundedRectangle, Triangle},
     text::{Alignment, Text},
 };
 use embedded_graphics_simulator::{OutputSettingsBuilder, SimulatorDisplay};
@@ -163,6 +164,28 @@ where
         .into_styled(PrimitiveStyle::with_fill(Rgb565::RED))
         .draw(target)
         .unwrap();
+
+    Line::new(Point::new(20, 20), Point::new(220, 220))
+        .into_styled(PrimitiveStyle::with_stroke(Rgb565::WHITE, 2))
+        .draw(target)
+        .unwrap();
+
+    Triangle::new(Point::new(120, 35), Point::new(80, 85), Point::new(160, 85))
+        .into_styled(PrimitiveStyle::with_fill(Rgb565::GREEN))
+        .draw(target)
+        .unwrap();
+
+    RoundedRectangle::with_equal_corners(
+        Rectangle::new(Point::new(70, 150), Size::new(100, 30)),
+        Size::new(8, 8),
+    )
+    .into_styled(PrimitiveStyle::with_stroke(Rgb565::MAGENTA, 2))
+    .draw(target)
+    .unwrap();
+
+    let img_bytes: [u8; 6 * 6 * 2] = core::array::from_fn(|i| if i % 2 == 0 { 0x07 } else { 0xE0 });
+    let raw: ImageRaw<'_, Rgb565, BigEndian> = ImageRaw::new(&img_bytes, 6);
+    Image::new(&raw, Point::new(237, 117)).draw(target).unwrap();
 
     let style = MonoTextStyle::new(&FONT_10X20, Rgb565::YELLOW);
     Text::with_alignment("GC9A01 1.0", Point::new(120, 125), style, Alignment::Center)
