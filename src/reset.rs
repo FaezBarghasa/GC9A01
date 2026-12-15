@@ -1,15 +1,14 @@
-//! Hardware reset sequences and timing functions.
+//! Hardware reset sequences and timing functions (blocking and async).
 
 use embedded_hal::delay::DelayNs;
 use embedded_hal::digital::OutputPin;
 
-/// Executes a hardware reset sequence for the GC9A01.
+/// Executes a blocking hardware reset sequence for the GC9A01.
 ///
-/// By default (following the datasheet power-on sequence):
-/// 1. Drives the RST pin low.
-/// 2. Waits for a minimum duration (10ms).
-/// 3. Drives the RST pin high.
-/// 4. Waits for the controller's internal setup time (120ms) before it can accept commands.
+/// 1. Drives the `RST` pin low.
+/// 2. Waits for `reset_duration_ms` (default 10ms).
+/// 3. Drives the `RST` pin high.
+/// 4. Waits for `reset_after_ms` (default 120ms) before sending commands.
 pub(crate) fn hardware_reset<RST, D, PinE>(
     rst: &mut RST,
     delay: &mut D,
@@ -27,54 +26,39 @@ where
     Ok(())
 }
 
+/// Executes an async non-blocking hardware reset sequence for the GC9A01.
+#[cfg(feature = "async")]
+pub(crate) async fn hardware_reset_async<RST, D, PinE>(
+    rst: &mut RST,
+    delay: &mut D,
+    reset_duration_ms: u32,
+    reset_after_ms: u32,
+) -> Result<(), PinE>
+where
+    RST: OutputPin<Error = PinE>,
+    D: embedded_hal_async::delay::DelayNs,
+{
+    rst.set_low()?;
+    delay.delay_ms(reset_duration_ms).await;
+    rst.set_high()?;
+    delay.delay_ms(reset_after_ms).await;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use core::convert::Infallible;
+    use crate::interface::test_utils::{MockDelay, MockPin};
     use std::vec;
-
-    struct MockPin {
-        pub state: bool,
-    }
-
-    impl embedded_hal::digital::ErrorType for MockPin {
-        type Error = Infallible;
-    }
-
-    impl OutputPin for MockPin {
-        fn set_low(&mut self) -> Result<(), Self::Error> {
-            self.state = false;
-            Ok(())
-        }
-        fn set_high(&mut self) -> Result<(), Self::Error> {
-            self.state = true;
-            Ok(())
-        }
-    }
-
-    struct MockDelay {
-        pub delays_ms: std::vec::Vec<u32>,
-    }
-
-    impl DelayNs for MockDelay {
-        fn delay_ns(&mut self, _ns: u32) {
-            unimplemented!()
-        }
-        fn delay_ms(&mut self, ms: u32) {
-            self.delays_ms.push(ms);
-        }
-    }
 
     #[test]
     fn test_hardware_reset_sequence() {
-        let mut rst_pin = MockPin { state: true };
-        let mut delay = MockDelay {
-            delays_ms: std::vec::Vec::new(),
-        };
+        let mut rst_pin = MockPin { is_high: true };
+        let mut delay = MockDelay::new();
 
         hardware_reset(&mut rst_pin, &mut delay, 10, 120).unwrap();
 
-        assert!(rst_pin.state); // Pin ends high
-        assert_eq!(delay.delays_ms, vec![10, 120]); // Delays were called in order
+        assert!(rst_pin.is_high);
+        assert_eq!(delay.delays_ms, vec![10, 120]);
     }
 }

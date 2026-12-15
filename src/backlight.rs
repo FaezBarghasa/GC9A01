@@ -1,53 +1,68 @@
-//! Simple digital backlight control logic.
+//! Backlight control traits and no-op pin helpers.
 
-use embedded_hal::digital::OutputPin;
+use core::convert::Infallible;
+use embedded_hal::digital::{ErrorType, OutputPin};
 
-/// Sets the state of the backlight control pin.
+/// A zero-sized dummy `OutputPin` for hardware-tied `RST` or `BL` lines.
 ///
-/// True drives the pin high (on), false drives it low (off).
-/// Dimming via PWM is not covered in this phase; this is purely digital control.
-pub(crate) fn set_backlight<BL, PinE>(bl: &mut BL, on: bool) -> Result<(), PinE>
-where
-    BL: OutputPin<Error = PinE>,
-{
-    if on { bl.set_high() } else { bl.set_low() }
+/// Pass `NoPin` to [`crate::Display::new`] when the backlight is hardwired to VCC
+/// or controlled externally (e.g. via a dedicated PWM timer).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct NoPin;
+
+impl ErrorType for NoPin {
+    type Error = Infallible;
+}
+
+impl OutputPin for NoPin {
+    #[inline]
+    fn set_low(&mut self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
+    #[inline]
+    fn set_high(&mut self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+/// Abstraction for display backlight control.
+pub trait Backlight {
+    /// Error type returned by backlight operations.
+    type Error;
+
+    /// Turns the backlight on (`true`) or off (`false`).
+    fn set_on(&mut self, on: bool) -> Result<(), Self::Error>;
+}
+
+impl<P: OutputPin> Backlight for P {
+    type Error = P::Error;
+
+    #[inline]
+    fn set_on(&mut self, on: bool) -> Result<(), Self::Error> {
+        if on { self.set_high() } else { self.set_low() }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use core::convert::Infallible;
-
-    struct MockPin {
-        pub is_high: bool,
-    }
-
-    impl embedded_hal::digital::ErrorType for MockPin {
-        type Error = Infallible;
-    }
-
-    impl OutputPin for MockPin {
-        fn set_low(&mut self) -> Result<(), Self::Error> {
-            self.is_high = false;
-            Ok(())
-        }
-        fn set_high(&mut self) -> Result<(), Self::Error> {
-            self.is_high = true;
-            Ok(())
-        }
-    }
+    use crate::interface::test_utils::MockPin;
 
     #[test]
-    fn test_set_backlight_on() {
-        let mut pin = MockPin { is_high: false };
-        set_backlight(&mut pin, true).unwrap();
+    fn test_set_backlight_on_off() {
+        let mut pin = MockPin::new();
+        pin.set_on(true).unwrap();
         assert!(pin.is_high);
+        pin.set_on(false).unwrap();
+        assert!(!pin.is_high);
     }
 
     #[test]
-    fn test_set_backlight_off() {
-        let mut pin = MockPin { is_high: true };
-        set_backlight(&mut pin, false).unwrap();
-        assert!(!pin.is_high);
+    fn test_no_pin_is_infallible() {
+        let mut no_pin = NoPin;
+        no_pin.set_on(true).unwrap();
+        no_pin.set_on(false).unwrap();
     }
 }

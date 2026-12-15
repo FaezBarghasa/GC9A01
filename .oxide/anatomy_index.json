@@ -1,0 +1,1948 @@
+{
+  "project_name": "GC9A01",
+  "root_path": "/home/jrad/RustroverProjects/GC9A01",
+  "files": {
+    ".idea/vcs.xml": {
+      "relative_path": ".idea/vcs.xml",
+      "language": "xml",
+      "size_bytes": 167,
+      "line_count": 6,
+      "content_hash": "6323e12648862a0a96fc0d7877672817d6cd91e2c2a3c3d78f1090db23c6e88e",
+      "symbols": [],
+      "last_scanned_at": "2026-12-15T11:41:32.395385636Z"
+    },
+    "src/display.rs": {
+      "relative_path": "src/display.rs",
+      "language": "rust",
+      "size_bytes": 7977,
+      "line_count": 223,
+      "content_hash": "0b68254dbb2df16c88dfdae5084b6e35337aa79a0d43afc55eaa86b18d46fb8a",
+      "symbols": [
+        {
+          "name": "Display",
+          "qualified_name": "Display",
+          "kind": "struct",
+          "start_line": 21,
+          "end_line": 26,
+          "signature": "pub struct Display<SPI, DC, RST, BL> {"
+        },
+        {
+          "name": "new",
+          "qualified_name": "impl Display<SPI, DC, RST, BL>::new",
+          "kind": "method",
+          "start_line": 43,
+          "end_line": 50,
+          "signature": "pub fn new(spi: SPI, dc: DC, rst: RST, bl: BL, config: DisplayConfig) -> Self {"
+        },
+        {
+          "name": "size",
+          "qualified_name": "impl Display<SPI, DC, RST, BL>::size",
+          "kind": "method",
+          "start_line": 57,
+          "end_line": 66,
+          "signature": "pub fn size(&self) -> (u16, u16) {"
+        },
+        {
+          "name": "init",
+          "qualified_name": "impl Display<SPI, DC, RST, BL>::init",
+          "kind": "method",
+          "start_line": 78,
+          "end_line": 118,
+          "signature": "pub fn init<D>(&mut self, delay: &mut D) -> Result<(), Error<SPI::Error, DC::Error>>"
+        },
+        {
+          "name": "sleep",
+          "qualified_name": "impl Display<SPI, DC, RST, BL>::sleep",
+          "kind": "method",
+          "start_line": 121,
+          "end_line": 131,
+          "signature": "pub fn sleep<D>(&mut self, delay: &mut D) -> Result<(), Error<SPI::Error, DC::Error>>"
+        },
+        {
+          "name": "wake",
+          "qualified_name": "impl Display<SPI, DC, RST, BL>::wake",
+          "kind": "method",
+          "start_line": 134,
+          "end_line": 145,
+          "signature": "pub fn wake<D>(&mut self, delay: &mut D) -> Result<(), Error<SPI::Error, DC::Error>>"
+        },
+        {
+          "name": "clear",
+          "qualified_name": "impl Display<SPI, DC, RST, BL>::clear",
+          "kind": "method",
+          "start_line": 162,
+          "end_line": 178,
+          "signature": "pub fn clear(&mut self, color: Rgb565) -> Result<(), Error<SPI::Error, DC::Error>> {"
+        },
+        {
+          "name": "fill_solid",
+          "qualified_name": "impl Display<SPI, DC, RST, BL>::fill_solid",
+          "kind": "method",
+          "start_line": 191,
+          "end_line": 222,
+          "signature": "pub fn fill_solid("
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.397101300Z"
+    },
+    "src/graphics.rs": {
+      "relative_path": "src/graphics.rs",
+      "language": "rust",
+      "size_bytes": 6946,
+      "line_count": 194,
+      "content_hash": "59814275fa4f4ac6acf523ccba1f0d036413bd4bf530043df8ce25eac7de93b8",
+      "symbols": [
+        {
+          "name": "size",
+          "qualified_name": "impl OriginDimensions for Display<SPI, DC, RST, BL>::size",
+          "kind": "method",
+          "start_line": 22,
+          "end_line": 26,
+          "signature": "fn size(&self) -> Size {"
+        },
+        {
+          "name": "Color",
+          "qualified_name": "impl DrawTarget for Display<SPI, DC, RST, BL>::Color",
+          "kind": "type",
+          "start_line": 36,
+          "end_line": 36,
+          "signature": "type Color = Rgb565;"
+        },
+        {
+          "name": "Error",
+          "qualified_name": "impl DrawTarget for Display<SPI, DC, RST, BL>::Error",
+          "kind": "type",
+          "start_line": 37,
+          "end_line": 37,
+          "signature": "type Error = Error<SpiE, PinE>;"
+        },
+        {
+          "name": "draw_iter",
+          "qualified_name": "impl DrawTarget for Display<SPI, DC, RST, BL>::draw_iter",
+          "kind": "method",
+          "start_line": 40,
+          "end_line": 74,
+          "signature": "fn draw_iter<I>(&mut self, pixels: I) -> Result<(), Self::Error>"
+        },
+        {
+          "name": "fill_solid",
+          "qualified_name": "impl DrawTarget for Display<SPI, DC, RST, BL>::fill_solid",
+          "kind": "method",
+          "start_line": 78,
+          "end_line": 80,
+          "signature": "fn fill_solid(&mut self, area: &Rectangle, color: Self::Color) -> Result<(), Self::Error> {"
+        },
+        {
+          "name": "fill_contiguous",
+          "qualified_name": "impl DrawTarget for Display<SPI, DC, RST, BL>::fill_contiguous",
+          "kind": "method",
+          "start_line": 84,
+          "end_line": 193,
+          "signature": "fn fill_contiguous<I>(&mut self, area: &Rectangle, colors: I) -> Result<(), Self::Error>"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.396183509Z"
+    },
+    "src/lib.rs": {
+      "relative_path": "src/lib.rs",
+      "language": "rust",
+      "size_bytes": 991,
+      "line_count": 36,
+      "content_hash": "3cad44108c58a7d7469a3083d6165fe0dfb5bd8ca4f820daec4d65a55bd8854d",
+      "symbols": [
+        {
+          "name": "address_window",
+          "qualified_name": "address_window",
+          "kind": "module",
+          "start_line": 12,
+          "end_line": 12,
+          "signature": "pub mod address_window;"
+        },
+        {
+          "name": "backlight",
+          "qualified_name": "backlight",
+          "kind": "module",
+          "start_line": 14,
+          "end_line": 14,
+          "signature": "pub mod backlight;"
+        },
+        {
+          "name": "color",
+          "qualified_name": "color",
+          "kind": "module",
+          "start_line": 16,
+          "end_line": 16,
+          "signature": "pub mod color;"
+        },
+        {
+          "name": "commands",
+          "qualified_name": "commands",
+          "kind": "module",
+          "start_line": 18,
+          "end_line": 18,
+          "signature": "pub mod commands;"
+        },
+        {
+          "name": "config",
+          "qualified_name": "config",
+          "kind": "module",
+          "start_line": 20,
+          "end_line": 20,
+          "signature": "pub mod config;"
+        },
+        {
+          "name": "display",
+          "qualified_name": "display",
+          "kind": "module",
+          "start_line": 22,
+          "end_line": 22,
+          "signature": "pub mod display;"
+        },
+        {
+          "name": "error",
+          "qualified_name": "error",
+          "kind": "module",
+          "start_line": 24,
+          "end_line": 24,
+          "signature": "pub mod error;"
+        },
+        {
+          "name": "graphics",
+          "qualified_name": "graphics",
+          "kind": "module",
+          "start_line": 26,
+          "end_line": 26,
+          "signature": "pub mod graphics;"
+        },
+        {
+          "name": "init",
+          "qualified_name": "init",
+          "kind": "module",
+          "start_line": 28,
+          "end_line": 28,
+          "signature": "pub mod init;"
+        },
+        {
+          "name": "interface",
+          "qualified_name": "interface",
+          "kind": "module",
+          "start_line": 30,
+          "end_line": 30,
+          "signature": "pub mod interface;"
+        },
+        {
+          "name": "reset",
+          "qualified_name": "reset",
+          "kind": "module",
+          "start_line": 32,
+          "end_line": 32,
+          "signature": "pub mod reset;"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.396317675Z"
+    },
+    "src/backlight.rs": {
+      "relative_path": "src/backlight.rs",
+      "language": "rust",
+      "size_bytes": 1333,
+      "line_count": 53,
+      "content_hash": "8cb4e9a67837b816142532121ac65bdaeeae0e12e85dda10400d0d8bc449e888",
+      "symbols": [
+        {
+          "name": "set_backlight",
+          "qualified_name": "set_backlight",
+          "kind": "function",
+          "start_line": 9,
+          "end_line": 14,
+          "signature": "pub(crate) fn set_backlight<BL, PinE>(bl: &mut BL, on: bool) -> Result<(), PinE>"
+        },
+        {
+          "name": "tests",
+          "qualified_name": "tests",
+          "kind": "module",
+          "start_line": 17,
+          "end_line": 53,
+          "signature": "mod tests {"
+        },
+        {
+          "name": "MockPin",
+          "qualified_name": "MockPin",
+          "kind": "struct",
+          "start_line": 21,
+          "end_line": 23,
+          "signature": "struct MockPin {"
+        },
+        {
+          "name": "Error",
+          "qualified_name": "impl embedded_hal::digital::ErrorType for MockPin::Error",
+          "kind": "type",
+          "start_line": 26,
+          "end_line": 26,
+          "signature": "type Error = Infallible;"
+        },
+        {
+          "name": "set_low",
+          "qualified_name": "impl OutputPin for MockPin::set_low",
+          "kind": "method",
+          "start_line": 30,
+          "end_line": 33,
+          "signature": "fn set_low(&mut self) -> Result<(), Self::Error> {"
+        },
+        {
+          "name": "set_high",
+          "qualified_name": "impl OutputPin for MockPin::set_high",
+          "kind": "method",
+          "start_line": 34,
+          "end_line": 37,
+          "signature": "fn set_high(&mut self) -> Result<(), Self::Error> {"
+        },
+        {
+          "name": "test_set_backlight_on",
+          "qualified_name": "test_set_backlight_on",
+          "kind": "function",
+          "start_line": 41,
+          "end_line": 45,
+          "signature": "fn test_set_backlight_on() {"
+        },
+        {
+          "name": "test_set_backlight_off",
+          "qualified_name": "test_set_backlight_off",
+          "kind": "function",
+          "start_line": 48,
+          "end_line": 52,
+          "signature": "fn test_set_backlight_off() {"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.399411807Z"
+    },
+    "src/address_window.rs": {
+      "relative_path": "src/address_window.rs",
+      "language": "rust",
+      "size_bytes": 3895,
+      "line_count": 141,
+      "content_hash": "888b50ad00892e5632fdaa7c5a984d83f33915eb9b1907282256b0b90910eb1b",
+      "symbols": [
+        {
+          "name": "set_address_window",
+          "qualified_name": "set_address_window",
+          "kind": "function",
+          "start_line": 8,
+          "end_line": 58,
+          "signature": "pub(crate) fn set_address_window<SPI, DC>("
+        },
+        {
+          "name": "tests",
+          "qualified_name": "tests",
+          "kind": "module",
+          "start_line": 61,
+          "end_line": 141,
+          "signature": "mod tests {"
+        },
+        {
+          "name": "set_address_window_sends_correct_caset_bytes",
+          "qualified_name": "set_address_window_sends_correct_caset_bytes",
+          "kind": "function",
+          "start_line": 68,
+          "end_line": 83,
+          "signature": "fn set_address_window_sends_correct_caset_bytes() {"
+        },
+        {
+          "name": "set_address_window_applies_x_offset",
+          "qualified_name": "set_address_window_applies_x_offset",
+          "kind": "function",
+          "start_line": 86,
+          "end_line": 99,
+          "signature": "fn set_address_window_applies_x_offset() {"
+        },
+        {
+          "name": "set_address_window_sends_ramwr_last",
+          "qualified_name": "set_address_window_sends_ramwr_last",
+          "kind": "function",
+          "start_line": 102,
+          "end_line": 110,
+          "signature": "fn set_address_window_sends_ramwr_last() {"
+        },
+        {
+          "name": "set_address_window_zero_origin_no_offset",
+          "qualified_name": "set_address_window_zero_origin_no_offset",
+          "kind": "function",
+          "start_line": 113,
+          "end_line": 130,
+          "signature": "fn set_address_window_zero_origin_no_offset() {"
+        },
+        {
+          "name": "set_address_window_invalid_bounds",
+          "qualified_name": "set_address_window_invalid_bounds",
+          "kind": "function",
+          "start_line": 133,
+          "end_line": 140,
+          "signature": "fn set_address_window_invalid_bounds() {"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.399880795Z"
+    },
+    "CHANGELOG.md": {
+      "relative_path": "CHANGELOG.md",
+      "language": "markdown",
+      "size_bytes": 765,
+      "line_count": 21,
+      "content_hash": "17f6298fd54fe59ff82256637cb9dc0de9f6284b919e6f632600338ea53794e3",
+      "symbols": [
+        {
+          "name": "Changelog",
+          "qualified_name": "Changelog",
+          "kind": "module",
+          "start_line": 1,
+          "end_line": 2,
+          "signature": "# Changelog"
+        },
+        {
+          "name": "[Unreleased]",
+          "qualified_name": "[Unreleased]",
+          "kind": "module",
+          "start_line": 8,
+          "end_line": 9,
+          "signature": "## [Unreleased]"
+        },
+        {
+          "name": "Added",
+          "qualified_name": "Added",
+          "kind": "module",
+          "start_line": 10,
+          "end_line": 11,
+          "signature": "### Added"
+        },
+        {
+          "name": "[0.1.0] - 2026-09-27",
+          "qualified_name": "[0.1.0] - 2026-09-27",
+          "kind": "module",
+          "start_line": 15,
+          "end_line": 16,
+          "signature": "## [0.1.0] - 2026-09-27"
+        },
+        {
+          "name": "Added",
+          "qualified_name": "Added",
+          "kind": "module",
+          "start_line": 17,
+          "end_line": 18,
+          "signature": "### Added"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.403531776Z"
+    },
+    ".github/workflows/ci.yml": {
+      "relative_path": ".github/workflows/ci.yml",
+      "language": "yaml",
+      "size_bytes": 839,
+      "line_count": 32,
+      "content_hash": "32dd65ffc859b75103b7d2fff8dc1655996064632380de500e2df01f4d572330",
+      "symbols": [
+        {
+          "name": "name",
+          "qualified_name": "name",
+          "kind": "field",
+          "start_line": 1,
+          "end_line": 1,
+          "signature": "name: CI"
+        },
+        {
+          "name": "on",
+          "qualified_name": "on",
+          "kind": "field",
+          "start_line": 3,
+          "end_line": 7,
+          "signature": "on: push:"
+        },
+        {
+          "name": "push",
+          "qualified_name": "on.push",
+          "kind": "field",
+          "start_line": 4,
+          "end_line": 5,
+          "signature": "push: branches: [ main, master ]"
+        },
+        {
+          "name": "branches",
+          "qualified_name": "on.push.branches",
+          "kind": "field",
+          "start_line": 5,
+          "end_line": 5,
+          "signature": "branches: [ main, master ]"
+        },
+        {
+          "name": "pull_request",
+          "qualified_name": "on.pull_request",
+          "kind": "field",
+          "start_line": 6,
+          "end_line": 7,
+          "signature": "pull_request: branches: [ main, master ]"
+        },
+        {
+          "name": "branches",
+          "qualified_name": "on.pull_request.branches",
+          "kind": "field",
+          "start_line": 7,
+          "end_line": 7,
+          "signature": "branches: [ main, master ]"
+        },
+        {
+          "name": "env",
+          "qualified_name": "env",
+          "kind": "field",
+          "start_line": 9,
+          "end_line": 10,
+          "signature": "env: CARGO_TERM_COLOR: always"
+        },
+        {
+          "name": "CARGO_TERM_COLOR",
+          "qualified_name": "env.CARGO_TERM_COLOR",
+          "kind": "field",
+          "start_line": 10,
+          "end_line": 10,
+          "signature": "CARGO_TERM_COLOR: always"
+        },
+        {
+          "name": "jobs",
+          "qualified_name": "jobs",
+          "kind": "field",
+          "start_line": 12,
+          "end_line": 33,
+          "signature": "jobs: check:"
+        },
+        {
+          "name": "check",
+          "qualified_name": "jobs.check",
+          "kind": "field",
+          "start_line": 13,
+          "end_line": 33,
+          "signature": "check: name: Format, Clippy & Test"
+        },
+        {
+          "name": "name",
+          "qualified_name": "jobs.check.name",
+          "kind": "field",
+          "start_line": 14,
+          "end_line": 14,
+          "signature": "name: Format, Clippy & Test"
+        },
+        {
+          "name": "runs-on",
+          "qualified_name": "jobs.check.runs-on",
+          "kind": "field",
+          "start_line": 15,
+          "end_line": 15,
+          "signature": "runs-on: ubuntu-latest"
+        },
+        {
+          "name": "steps",
+          "qualified_name": "jobs.check.steps",
+          "kind": "field",
+          "start_line": 16,
+          "end_line": 33,
+          "signature": "steps: - uses: actions/checkout@v4"
+        },
+        {
+          "name": "uses",
+          "qualified_name": "jobs.check.steps.uses",
+          "kind": "field",
+          "start_line": 17,
+          "end_line": 17,
+          "signature": "uses: actions/checkout@v4"
+        },
+        {
+          "name": "uses",
+          "qualified_name": "jobs.check.steps.uses",
+          "kind": "field",
+          "start_line": 18,
+          "end_line": 18,
+          "signature": "uses: dtolnay/rust-toolchain@stable"
+        },
+        {
+          "name": "with",
+          "qualified_name": "jobs.check.steps.with",
+          "kind": "field",
+          "start_line": 19,
+          "end_line": 21,
+          "signature": "with: components: rustfmt, clippy"
+        },
+        {
+          "name": "components",
+          "qualified_name": "jobs.check.steps.with.components",
+          "kind": "field",
+          "start_line": 20,
+          "end_line": 20,
+          "signature": "components: rustfmt, clippy"
+        },
+        {
+          "name": "targets",
+          "qualified_name": "jobs.check.steps.with.targets",
+          "kind": "field",
+          "start_line": 21,
+          "end_line": 21,
+          "signature": "targets: thumbv7em-none-eabihf"
+        },
+        {
+          "name": "uses",
+          "qualified_name": "jobs.check.steps.uses",
+          "kind": "field",
+          "start_line": 22,
+          "end_line": 22,
+          "signature": "uses: Swatinem/rust-cache@v2"
+        },
+        {
+          "name": "name",
+          "qualified_name": "jobs.check.steps.name",
+          "kind": "field",
+          "start_line": 23,
+          "end_line": 23,
+          "signature": "name: Format Check"
+        },
+        {
+          "name": "run",
+          "qualified_name": "jobs.check.steps.run",
+          "kind": "field",
+          "start_line": 24,
+          "end_line": 24,
+          "signature": "run: cargo fmt --all -- --check"
+        },
+        {
+          "name": "name",
+          "qualified_name": "jobs.check.steps.name",
+          "kind": "field",
+          "start_line": 25,
+          "end_line": 25,
+          "signature": "name: Clippy (Lib & Tests)"
+        },
+        {
+          "name": "run",
+          "qualified_name": "jobs.check.steps.run",
+          "kind": "field",
+          "start_line": 26,
+          "end_line": 26,
+          "signature": "run: cargo clippy --lib --tests -- -D warnings"
+        },
+        {
+          "name": "name",
+          "qualified_name": "jobs.check.steps.name",
+          "kind": "field",
+          "start_line": 27,
+          "end_line": 27,
+          "signature": "name: Host Unit Tests"
+        },
+        {
+          "name": "run",
+          "qualified_name": "jobs.check.steps.run",
+          "kind": "field",
+          "start_line": 28,
+          "end_line": 28,
+          "signature": "run: cargo test --lib"
+        },
+        {
+          "name": "name",
+          "qualified_name": "jobs.check.steps.name",
+          "kind": "field",
+          "start_line": 29,
+          "end_line": 29,
+          "signature": "name: Cross-Compile (Cortex-M4F no_std)"
+        },
+        {
+          "name": "run",
+          "qualified_name": "jobs.check.steps.run",
+          "kind": "field",
+          "start_line": 30,
+          "end_line": 30,
+          "signature": "run: cargo check --lib --target thumbv7em-none-eabihf"
+        },
+        {
+          "name": "name",
+          "qualified_name": "jobs.check.steps.name",
+          "kind": "field",
+          "start_line": 31,
+          "end_line": 31,
+          "signature": "name: Docs Check"
+        },
+        {
+          "name": "run",
+          "qualified_name": "jobs.check.steps.run",
+          "kind": "field",
+          "start_line": 32,
+          "end_line": 32,
+          "signature": "run: RUSTDOCFLAGS=\"-D warnings\" cargo doc --no-deps"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.403243260Z"
+    },
+    "src/commands.rs": {
+      "relative_path": "src/commands.rs",
+      "language": "rust",
+      "size_bytes": 927,
+      "line_count": 31,
+      "content_hash": "69d0e3304c128c7ea9b8ba40a3910b3065a3fb1f9555e8698dcf9d931f8e401f",
+      "symbols": [
+        {
+          "name": "SWRESET",
+          "qualified_name": "SWRESET",
+          "kind": "constant",
+          "start_line": 4,
+          "end_line": 4,
+          "signature": "pub const SWRESET: u8 = 0x01;"
+        },
+        {
+          "name": "SLPIN",
+          "qualified_name": "SLPIN",
+          "kind": "constant",
+          "start_line": 6,
+          "end_line": 6,
+          "signature": "pub const SLPIN: u8 = 0x10;"
+        },
+        {
+          "name": "SLPOUT",
+          "qualified_name": "SLPOUT",
+          "kind": "constant",
+          "start_line": 8,
+          "end_line": 8,
+          "signature": "pub const SLPOUT: u8 = 0x11;"
+        },
+        {
+          "name": "INVOFF",
+          "qualified_name": "INVOFF",
+          "kind": "constant",
+          "start_line": 10,
+          "end_line": 10,
+          "signature": "pub const INVOFF: u8 = 0x20;"
+        },
+        {
+          "name": "INVON",
+          "qualified_name": "INVON",
+          "kind": "constant",
+          "start_line": 12,
+          "end_line": 12,
+          "signature": "pub const INVON: u8 = 0x21;"
+        },
+        {
+          "name": "DISPOFF",
+          "qualified_name": "DISPOFF",
+          "kind": "constant",
+          "start_line": 14,
+          "end_line": 14,
+          "signature": "pub const DISPOFF: u8 = 0x28;"
+        },
+        {
+          "name": "DISPON",
+          "qualified_name": "DISPON",
+          "kind": "constant",
+          "start_line": 16,
+          "end_line": 16,
+          "signature": "pub const DISPON: u8 = 0x29;"
+        },
+        {
+          "name": "CASET",
+          "qualified_name": "CASET",
+          "kind": "constant",
+          "start_line": 18,
+          "end_line": 18,
+          "signature": "pub const CASET: u8 = 0x2A;"
+        },
+        {
+          "name": "RASET",
+          "qualified_name": "RASET",
+          "kind": "constant",
+          "start_line": 20,
+          "end_line": 20,
+          "signature": "pub const RASET: u8 = 0x2B;"
+        },
+        {
+          "name": "RAMWR",
+          "qualified_name": "RAMWR",
+          "kind": "constant",
+          "start_line": 22,
+          "end_line": 22,
+          "signature": "pub const RAMWR: u8 = 0x2C;"
+        },
+        {
+          "name": "MADCTL",
+          "qualified_name": "MADCTL",
+          "kind": "constant",
+          "start_line": 24,
+          "end_line": 24,
+          "signature": "pub const MADCTL: u8 = 0x36;"
+        },
+        {
+          "name": "COLMOD",
+          "qualified_name": "COLMOD",
+          "kind": "constant",
+          "start_line": 26,
+          "end_line": 26,
+          "signature": "pub const COLMOD: u8 = 0x3A;"
+        },
+        {
+          "name": "COLMOD_16BIT",
+          "qualified_name": "COLMOD_16BIT",
+          "kind": "constant",
+          "start_line": 29,
+          "end_line": 29,
+          "signature": "pub const COLMOD_16BIT: u8 = 0x05;"
+        },
+        {
+          "name": "COLMOD_18BIT",
+          "qualified_name": "COLMOD_18BIT",
+          "kind": "constant",
+          "start_line": 31,
+          "end_line": 31,
+          "signature": "pub const COLMOD_18BIT: u8 = 0x06;"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.398334916Z"
+    },
+    "src/error.rs": {
+      "relative_path": "src/error.rs",
+      "language": "rust",
+      "size_bytes": 2186,
+      "line_count": 57,
+      "content_hash": "1ef7f2215f2cf88dcea1a1236bcab07c19d1864251bec71ff8be562a8aadfa9b",
+      "symbols": [
+        {
+          "name": "Error",
+          "qualified_name": "Error",
+          "kind": "enum",
+          "start_line": 10,
+          "end_line": 25,
+          "signature": "pub enum Error<SpiE, PinE> {"
+        },
+        {
+          "name": "fmt",
+          "qualified_name": "impl Display for Error<SpiE, PinE>::fmt",
+          "kind": "method",
+          "start_line": 29,
+          "end_line": 36,
+          "signature": "fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {"
+        },
+        {
+          "name": "tests",
+          "qualified_name": "tests",
+          "kind": "module",
+          "start_line": 45,
+          "end_line": 57,
+          "signature": "mod tests {"
+        },
+        {
+          "name": "test_error_wrapping",
+          "qualified_name": "test_error_wrapping",
+          "kind": "function",
+          "start_line": 49,
+          "end_line": 56,
+          "signature": "fn test_error_wrapping() {"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.400105197Z"
+    },
+    "benches/clear_bench.rs": {
+      "relative_path": "benches/clear_bench.rs",
+      "language": "rust",
+      "size_bytes": 1286,
+      "line_count": 54,
+      "content_hash": "a990b4bc1b839730a70d953de2cb327dddbb876909445a0d7e1e672fc5a67e62",
+      "symbols": [
+        {
+          "name": "NullSpi",
+          "qualified_name": "NullSpi",
+          "kind": "struct",
+          "start_line": 9,
+          "end_line": 9,
+          "signature": "struct NullSpi;"
+        },
+        {
+          "name": "Error",
+          "qualified_name": "impl SpiErrorType for NullSpi::Error",
+          "kind": "type",
+          "start_line": 12,
+          "end_line": 12,
+          "signature": "type Error = Infallible;"
+        },
+        {
+          "name": "transaction",
+          "qualified_name": "impl SpiDevice<u8> for NullSpi::transaction",
+          "kind": "method",
+          "start_line": 16,
+          "end_line": 18,
+          "signature": "fn transaction(&mut self, _operations: &mut [Operation<'_, u8>]) -> Result<(), Self::Error> {"
+        },
+        {
+          "name": "DummyPin",
+          "qualified_name": "DummyPin",
+          "kind": "struct",
+          "start_line": 21,
+          "end_line": 21,
+          "signature": "struct DummyPin;"
+        },
+        {
+          "name": "Error",
+          "qualified_name": "impl DigitalErrorType for DummyPin::Error",
+          "kind": "type",
+          "start_line": 24,
+          "end_line": 24,
+          "signature": "type Error = Infallible;"
+        },
+        {
+          "name": "set_low",
+          "qualified_name": "impl OutputPin for DummyPin::set_low",
+          "kind": "method",
+          "start_line": 28,
+          "end_line": 30,
+          "signature": "fn set_low(&mut self) -> Result<(), Self::Error> {"
+        },
+        {
+          "name": "set_high",
+          "qualified_name": "impl OutputPin for DummyPin::set_high",
+          "kind": "method",
+          "start_line": 32,
+          "end_line": 34,
+          "signature": "fn set_high(&mut self) -> Result<(), Self::Error> {"
+        },
+        {
+          "name": "bench_clear",
+          "qualified_name": "bench_clear",
+          "kind": "function",
+          "start_line": 37,
+          "end_line": 51,
+          "signature": "fn bench_clear(c: &mut Criterion) {"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.394262440Z"
+    },
+    "src/reset.rs": {
+      "relative_path": "src/reset.rs",
+      "language": "rust",
+      "size_bytes": 2004,
+      "line_count": 80,
+      "content_hash": "64c7a4e74997e893a212fbe657592836a7d5f0b8335bbbe0707ad1b1eef56b99",
+      "symbols": [
+        {
+          "name": "hardware_reset",
+          "qualified_name": "hardware_reset",
+          "kind": "function",
+          "start_line": 13,
+          "end_line": 28,
+          "signature": "pub(crate) fn hardware_reset<RST, D, PinE>("
+        },
+        {
+          "name": "tests",
+          "qualified_name": "tests",
+          "kind": "module",
+          "start_line": 31,
+          "end_line": 80,
+          "signature": "mod tests {"
+        },
+        {
+          "name": "MockPin",
+          "qualified_name": "MockPin",
+          "kind": "struct",
+          "start_line": 36,
+          "end_line": 38,
+          "signature": "struct MockPin {"
+        },
+        {
+          "name": "Error",
+          "qualified_name": "impl embedded_hal::digital::ErrorType for MockPin::Error",
+          "kind": "type",
+          "start_line": 41,
+          "end_line": 41,
+          "signature": "type Error = Infallible;"
+        },
+        {
+          "name": "set_low",
+          "qualified_name": "impl OutputPin for MockPin::set_low",
+          "kind": "method",
+          "start_line": 45,
+          "end_line": 48,
+          "signature": "fn set_low(&mut self) -> Result<(), Self::Error> {"
+        },
+        {
+          "name": "set_high",
+          "qualified_name": "impl OutputPin for MockPin::set_high",
+          "kind": "method",
+          "start_line": 49,
+          "end_line": 52,
+          "signature": "fn set_high(&mut self) -> Result<(), Self::Error> {"
+        },
+        {
+          "name": "MockDelay",
+          "qualified_name": "MockDelay",
+          "kind": "struct",
+          "start_line": 55,
+          "end_line": 57,
+          "signature": "struct MockDelay {"
+        },
+        {
+          "name": "delay_ns",
+          "qualified_name": "impl DelayNs for MockDelay::delay_ns",
+          "kind": "method",
+          "start_line": 60,
+          "end_line": 62,
+          "signature": "fn delay_ns(&mut self, _ns: u32) {"
+        },
+        {
+          "name": "delay_ms",
+          "qualified_name": "impl DelayNs for MockDelay::delay_ms",
+          "kind": "method",
+          "start_line": 63,
+          "end_line": 65,
+          "signature": "fn delay_ms(&mut self, ms: u32) {"
+        },
+        {
+          "name": "test_hardware_reset_sequence",
+          "qualified_name": "test_hardware_reset_sequence",
+          "kind": "function",
+          "start_line": 69,
+          "end_line": 79,
+          "signature": "fn test_hardware_reset_sequence() {"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.398219747Z"
+    },
+    "src/config.rs": {
+      "relative_path": "src/config.rs",
+      "language": "rust",
+      "size_bytes": 6444,
+      "line_count": 222,
+      "content_hash": "ec6bcb9e88d0e583810f7356d33e6ae7b5db026b72ff7ce907d995979aaed794",
+      "symbols": [
+        {
+          "name": "Orientation",
+          "qualified_name": "Orientation",
+          "kind": "enum",
+          "start_line": 11,
+          "end_line": 20,
+          "signature": "pub enum Orientation {"
+        },
+        {
+          "name": "madctl_bits",
+          "qualified_name": "impl Orientation::madctl_bits",
+          "kind": "method",
+          "start_line": 24,
+          "end_line": 31,
+          "signature": "pub const fn madctl_bits(&self) -> u8 {"
+        },
+        {
+          "name": "ColorOrder",
+          "qualified_name": "ColorOrder",
+          "kind": "enum",
+          "start_line": 36,
+          "end_line": 41,
+          "signature": "pub enum ColorOrder {"
+        },
+        {
+          "name": "bgr_bit",
+          "qualified_name": "impl ColorOrder::bgr_bit",
+          "kind": "method",
+          "start_line": 45,
+          "end_line": 50,
+          "signature": "pub const fn bgr_bit(&self) -> u8 {"
+        },
+        {
+          "name": "DisplayConfig",
+          "qualified_name": "DisplayConfig",
+          "kind": "struct",
+          "start_line": 55,
+          "end_line": 78,
+          "signature": "pub struct DisplayConfig {"
+        },
+        {
+          "name": "default",
+          "qualified_name": "impl Default for DisplayConfig::default",
+          "kind": "method",
+          "start_line": 81,
+          "end_line": 95,
+          "signature": "fn default() -> Self {"
+        },
+        {
+          "name": "builder",
+          "qualified_name": "impl DisplayConfig::builder",
+          "kind": "method",
+          "start_line": 100,
+          "end_line": 102,
+          "signature": "pub fn builder() -> DisplayConfigBuilder {"
+        },
+        {
+          "name": "safe_inscribed_square",
+          "qualified_name": "impl DisplayConfig::safe_inscribed_square",
+          "kind": "method",
+          "start_line": 107,
+          "end_line": 122,
+          "signature": "pub fn safe_inscribed_square(&self) -> Rectangle {"
+        },
+        {
+          "name": "DisplayConfigBuilder",
+          "qualified_name": "DisplayConfigBuilder",
+          "kind": "struct",
+          "start_line": 126,
+          "end_line": 128,
+          "signature": "pub struct DisplayConfigBuilder {"
+        },
+        {
+          "name": "default",
+          "qualified_name": "impl Default for DisplayConfigBuilder::default",
+          "kind": "method",
+          "start_line": 131,
+          "end_line": 133,
+          "signature": "fn default() -> Self {"
+        },
+        {
+          "name": "new",
+          "qualified_name": "impl DisplayConfigBuilder::new",
+          "kind": "method",
+          "start_line": 138,
+          "end_line": 142,
+          "signature": "pub fn new() -> Self {"
+        },
+        {
+          "name": "with_size",
+          "qualified_name": "impl DisplayConfigBuilder::with_size",
+          "kind": "method",
+          "start_line": 145,
+          "end_line": 149,
+          "signature": "pub fn with_size(mut self, width: u16, height: u16) -> Self {"
+        },
+        {
+          "name": "with_offsets",
+          "qualified_name": "impl DisplayConfigBuilder::with_offsets",
+          "kind": "method",
+          "start_line": 152,
+          "end_line": 156,
+          "signature": "pub fn with_offsets(mut self, x: u16, y: u16) -> Self {"
+        },
+        {
+          "name": "with_orientation",
+          "qualified_name": "impl DisplayConfigBuilder::with_orientation",
+          "kind": "method",
+          "start_line": 159,
+          "end_line": 162,
+          "signature": "pub fn with_orientation(mut self, orientation: Orientation) -> Self {"
+        },
+        {
+          "name": "with_color_order",
+          "qualified_name": "impl DisplayConfigBuilder::with_color_order",
+          "kind": "method",
+          "start_line": 165,
+          "end_line": 168,
+          "signature": "pub fn with_color_order(mut self, color_order: ColorOrder) -> Self {"
+        },
+        {
+          "name": "with_invert_colors",
+          "qualified_name": "impl DisplayConfigBuilder::with_invert_colors",
+          "kind": "method",
+          "start_line": 171,
+          "end_line": 174,
+          "signature": "pub fn with_invert_colors(mut self, invert: bool) -> Self {"
+        },
+        {
+          "name": "build",
+          "qualified_name": "impl DisplayConfigBuilder::build",
+          "kind": "method",
+          "start_line": 177,
+          "end_line": 179,
+          "signature": "pub fn build(self) -> DisplayConfig {"
+        },
+        {
+          "name": "tests",
+          "qualified_name": "tests",
+          "kind": "module",
+          "start_line": 183,
+          "end_line": 222,
+          "signature": "mod tests {"
+        },
+        {
+          "name": "test_madctl_bit_calculation",
+          "qualified_name": "test_madctl_bit_calculation",
+          "kind": "function",
+          "start_line": 187,
+          "end_line": 195,
+          "signature": "fn test_madctl_bit_calculation() {"
+        },
+        {
+          "name": "test_builder_overrides",
+          "qualified_name": "test_builder_overrides",
+          "kind": "function",
+          "start_line": 198,
+          "end_line": 207,
+          "signature": "fn test_builder_overrides() {"
+        },
+        {
+          "name": "test_safe_inscribed_square",
+          "qualified_name": "test_safe_inscribed_square",
+          "kind": "function",
+          "start_line": 210,
+          "end_line": 221,
+          "signature": "fn test_safe_inscribed_square() {"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.399018807Z"
+    },
+    "README.md": {
+      "relative_path": "README.md",
+      "language": "markdown",
+      "size_bytes": 4692,
+      "line_count": 144,
+      "content_hash": "431ea8630a837bd902a0d80e04fedd6198b3cad357253a8fc3e6e11be8df7bb0",
+      "symbols": [
+        {
+          "name": "GC9A01 Display Driver",
+          "qualified_name": "GC9A01 Display Driver",
+          "kind": "module",
+          "start_line": 1,
+          "end_line": 2,
+          "signature": "# GC9A01 Display Driver"
+        },
+        {
+          "name": "Features",
+          "qualified_name": "Features",
+          "kind": "module",
+          "start_line": 7,
+          "end_line": 8,
+          "signature": "## Features"
+        },
+        {
+          "name": "Architecture",
+          "qualified_name": "Architecture",
+          "kind": "module",
+          "start_line": 15,
+          "end_line": 16,
+          "signature": "## Architecture"
+        },
+        {
+          "name": "Quick Start",
+          "qualified_name": "Quick Start",
+          "kind": "module",
+          "start_line": 23,
+          "end_line": 24,
+          "signature": "## Quick Start"
+        },
+        {
+          "name": "Basic Example",
+          "qualified_name": "Basic Example",
+          "kind": "module",
+          "start_line": 34,
+          "end_line": 35,
+          "signature": "### Basic Example"
+        },
+        {
+          "name": "Running Examples",
+          "qualified_name": "Running Examples",
+          "kind": "module",
+          "start_line": 137,
+          "end_line": 138,
+          "signature": "## Running Examples"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.395293025Z"
+    },
+    "example/strm32f103(bulepill)/.cargo/config.toml": {
+      "relative_path": "example/strm32f103(bulepill)/.cargo/config.toml",
+      "language": "toml",
+      "size_bytes": 1121,
+      "line_count": 27,
+      "content_hash": "51d0c19a23afcaea480ad7dc4c6d004db6637c9363e8c7db1c532a8ba9215cb5",
+      "symbols": [
+        {
+          "name": "target.thumbv7m-none-eabi",
+          "qualified_name": "[target.thumbv7m-none-eabi]",
+          "kind": "module",
+          "start_line": 1,
+          "end_line": 1,
+          "signature": "[target.thumbv7m-none-eabi]"
+        },
+        {
+          "name": "target.'cfg(all(target_arch = \"arm\", target_os = \"none\"))'",
+          "qualified_name": "[target.'cfg(all(target_arch = \"arm\", target_os = \"none\"))']",
+          "kind": "module",
+          "start_line": 5,
+          "end_line": 5,
+          "signature": "[target.'cfg(all(target_arch = \"arm\", target_os = \"none\"))']"
+        },
+        {
+          "name": "build",
+          "qualified_name": "[build]",
+          "kind": "module",
+          "start_line": 26,
+          "end_line": 26,
+          "signature": "[build]"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.404098124Z"
+    },
+    "src/color.rs": {
+      "relative_path": "src/color.rs",
+      "language": "rust",
+      "size_bytes": 1470,
+      "line_count": 47,
+      "content_hash": "3620da355583412c6c64e1fc50fa706c7df870b4087ad57c17aa668a8910b5b5",
+      "symbols": [
+        {
+          "name": "rgb565_to_bytes",
+          "qualified_name": "rgb565_to_bytes",
+          "kind": "function",
+          "start_line": 6,
+          "end_line": 8,
+          "signature": "pub fn rgb565_to_bytes(color: u16) -> [u8; 2] {"
+        },
+        {
+          "name": "pack_rgb565_fill",
+          "qualified_name": "pack_rgb565_fill",
+          "kind": "function",
+          "start_line": 12,
+          "end_line": 23,
+          "signature": "pub fn pack_rgb565_fill(color: u16, buf: &mut [u8]) {"
+        },
+        {
+          "name": "tests",
+          "qualified_name": "tests",
+          "kind": "module",
+          "start_line": 26,
+          "end_line": 47,
+          "signature": "mod tests {"
+        },
+        {
+          "name": "test_rgb565_to_bytes",
+          "qualified_name": "test_rgb565_to_bytes",
+          "kind": "function",
+          "start_line": 30,
+          "end_line": 39,
+          "signature": "fn test_rgb565_to_bytes() {"
+        },
+        {
+          "name": "test_pack_rgb565_fill",
+          "qualified_name": "test_pack_rgb565_fill",
+          "kind": "function",
+          "start_line": 42,
+          "end_line": 46,
+          "signature": "fn test_pack_rgb565_fill() {"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.399234898Z"
+    },
+    ".github/workflows/release.yml": {
+      "relative_path": ".github/workflows/release.yml",
+      "language": "yaml",
+      "size_bytes": 847,
+      "line_count": 36,
+      "content_hash": "02e4c37bef8ac8cdd9c35988da1911f71b98ad20f264317b8923232e6445d364",
+      "symbols": [
+        {
+          "name": "name",
+          "qualified_name": "name",
+          "kind": "field",
+          "start_line": 1,
+          "end_line": 1,
+          "signature": "name: Release"
+        },
+        {
+          "name": "on",
+          "qualified_name": "on",
+          "kind": "field",
+          "start_line": 3,
+          "end_line": 6,
+          "signature": "on: push:"
+        },
+        {
+          "name": "push",
+          "qualified_name": "on.push",
+          "kind": "field",
+          "start_line": 4,
+          "end_line": 6,
+          "signature": "push: tags:"
+        },
+        {
+          "name": "tags",
+          "qualified_name": "on.push.tags",
+          "kind": "field",
+          "start_line": 5,
+          "end_line": 6,
+          "signature": "tags: - 'v*'"
+        },
+        {
+          "name": "permissions",
+          "qualified_name": "permissions",
+          "kind": "field",
+          "start_line": 8,
+          "end_line": 9,
+          "signature": "permissions: contents: write"
+        },
+        {
+          "name": "contents",
+          "qualified_name": "permissions.contents",
+          "kind": "field",
+          "start_line": 9,
+          "end_line": 9,
+          "signature": "contents: write"
+        },
+        {
+          "name": "env",
+          "qualified_name": "env",
+          "kind": "field",
+          "start_line": 11,
+          "end_line": 12,
+          "signature": "env: CARGO_TERM_COLOR: always"
+        },
+        {
+          "name": "CARGO_TERM_COLOR",
+          "qualified_name": "env.CARGO_TERM_COLOR",
+          "kind": "field",
+          "start_line": 12,
+          "end_line": 12,
+          "signature": "CARGO_TERM_COLOR: always"
+        },
+        {
+          "name": "jobs",
+          "qualified_name": "jobs",
+          "kind": "field",
+          "start_line": 14,
+          "end_line": 37,
+          "signature": "jobs: release:"
+        },
+        {
+          "name": "release",
+          "qualified_name": "jobs.release",
+          "kind": "field",
+          "start_line": 15,
+          "end_line": 37,
+          "signature": "release: name: GitHub Release & crates.io Publish"
+        },
+        {
+          "name": "name",
+          "qualified_name": "jobs.release.name",
+          "kind": "field",
+          "start_line": 16,
+          "end_line": 16,
+          "signature": "name: GitHub Release & crates.io Publish"
+        },
+        {
+          "name": "runs-on",
+          "qualified_name": "jobs.release.runs-on",
+          "kind": "field",
+          "start_line": 17,
+          "end_line": 17,
+          "signature": "runs-on: ubuntu-latest"
+        },
+        {
+          "name": "steps",
+          "qualified_name": "jobs.release.steps",
+          "kind": "field",
+          "start_line": 18,
+          "end_line": 37,
+          "signature": "steps: - uses: actions/checkout@v4"
+        },
+        {
+          "name": "uses",
+          "qualified_name": "jobs.release.steps.uses",
+          "kind": "field",
+          "start_line": 19,
+          "end_line": 19,
+          "signature": "uses: actions/checkout@v4"
+        },
+        {
+          "name": "uses",
+          "qualified_name": "jobs.release.steps.uses",
+          "kind": "field",
+          "start_line": 20,
+          "end_line": 20,
+          "signature": "uses: dtolnay/rust-toolchain@stable"
+        },
+        {
+          "name": "uses",
+          "qualified_name": "jobs.release.steps.uses",
+          "kind": "field",
+          "start_line": 21,
+          "end_line": 21,
+          "signature": "uses: Swatinem/rust-cache@v2"
+        },
+        {
+          "name": "name",
+          "qualified_name": "jobs.release.steps.name",
+          "kind": "field",
+          "start_line": 22,
+          "end_line": 22,
+          "signature": "name: Verify Tests"
+        },
+        {
+          "name": "run",
+          "qualified_name": "jobs.release.steps.run",
+          "kind": "field",
+          "start_line": 23,
+          "end_line": 23,
+          "signature": "run: cargo test --lib"
+        },
+        {
+          "name": "name",
+          "qualified_name": "jobs.release.steps.name",
+          "kind": "field",
+          "start_line": 24,
+          "end_line": 24,
+          "signature": "name: Create GitHub Release"
+        },
+        {
+          "name": "uses",
+          "qualified_name": "jobs.release.steps.uses",
+          "kind": "field",
+          "start_line": 25,
+          "end_line": 25,
+          "signature": "uses: softprops/action-gh-release@v2"
+        },
+        {
+          "name": "with",
+          "qualified_name": "jobs.release.steps.with",
+          "kind": "field",
+          "start_line": 26,
+          "end_line": 27,
+          "signature": "with: generate_release_notes: true"
+        },
+        {
+          "name": "generate_release_notes",
+          "qualified_name": "jobs.release.steps.with.generate_release_notes",
+          "kind": "field",
+          "start_line": 27,
+          "end_line": 27,
+          "signature": "generate_release_notes: true"
+        },
+        {
+          "name": "name",
+          "qualified_name": "jobs.release.steps.name",
+          "kind": "field",
+          "start_line": 28,
+          "end_line": 28,
+          "signature": "name: Publish to crates.io"
+        },
+        {
+          "name": "env",
+          "qualified_name": "jobs.release.steps.env",
+          "kind": "field",
+          "start_line": 29,
+          "end_line": 30,
+          "signature": "env: CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}"
+        },
+        {
+          "name": "CARGO_REGISTRY_TOKEN",
+          "qualified_name": "jobs.release.steps.env.CARGO_REGISTRY_TOKEN",
+          "kind": "field",
+          "start_line": 30,
+          "end_line": 30,
+          "signature": "CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}"
+        },
+        {
+          "name": "run",
+          "qualified_name": "jobs.release.steps.run",
+          "kind": "field",
+          "start_line": 31,
+          "end_line": 37,
+          "signature": "run: |"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.403363178Z"
+    },
+    "src/interface.rs": {
+      "relative_path": "src/interface.rs",
+      "language": "rust",
+      "size_bytes": 6153,
+      "line_count": 228,
+      "content_hash": "2db846fd4106d0fed0219c0766445633c7819c2e295b14f88df196b87086f617",
+      "symbols": [
+        {
+          "name": "SpiInterface",
+          "qualified_name": "SpiInterface",
+          "kind": "struct",
+          "start_line": 10,
+          "end_line": 13,
+          "signature": "pub(crate) struct SpiInterface<SPI, DC> {"
+        },
+        {
+          "name": "new",
+          "qualified_name": "impl SpiInterface<SPI, DC>::new",
+          "kind": "method",
+          "start_line": 18,
+          "end_line": 20,
+          "signature": "pub fn new(spi: SPI, dc: DC) -> Self {"
+        },
+        {
+          "name": "send_command",
+          "qualified_name": "impl SpiInterface<SPI, DC>::send_command",
+          "kind": "method",
+          "start_line": 30,
+          "end_line": 34,
+          "signature": "pub(crate) fn send_command(&mut self, command: u8) -> Result<(), Error<SpiE, PinE>> {"
+        },
+        {
+          "name": "send_data",
+          "qualified_name": "impl SpiInterface<SPI, DC>::send_data",
+          "kind": "method",
+          "start_line": 38,
+          "end_line": 45,
+          "signature": "pub(crate) fn send_data(&mut self, data: &[u8]) -> Result<(), Error<SpiE, PinE>> {"
+        },
+        {
+          "name": "send_command_data",
+          "qualified_name": "impl SpiInterface<SPI, DC>::send_command_data",
+          "kind": "method",
+          "start_line": 49,
+          "end_line": 59,
+          "signature": "pub(crate) fn send_command_data("
+        },
+        {
+          "name": "fill_pixels",
+          "qualified_name": "impl SpiInterface<SPI, DC>::fill_pixels",
+          "kind": "method",
+          "start_line": 64,
+          "end_line": 92,
+          "signature": "pub(crate) fn fill_pixels("
+        },
+        {
+          "name": "test_utils",
+          "qualified_name": "test_utils",
+          "kind": "module",
+          "start_line": 96,
+          "end_line": 165,
+          "signature": "pub(crate) mod test_utils {"
+        },
+        {
+          "name": "MockSpi",
+          "qualified_name": "MockSpi",
+          "kind": "struct",
+          "start_line": 106,
+          "end_line": 108,
+          "signature": "pub struct MockSpi {"
+        },
+        {
+          "name": "new",
+          "qualified_name": "impl MockSpi::new",
+          "kind": "method",
+          "start_line": 111,
+          "end_line": 115,
+          "signature": "pub fn new() -> Self {"
+        },
+        {
+          "name": "written_bytes",
+          "qualified_name": "impl MockSpi::written_bytes",
+          "kind": "method",
+          "start_line": 116,
+          "end_line": 118,
+          "signature": "pub fn written_bytes(&self) -> &[u8] {"
+        },
+        {
+          "name": "Error",
+          "qualified_name": "impl embedded_hal::spi::ErrorType for MockSpi::Error",
+          "kind": "type",
+          "start_line": 122,
+          "end_line": 122,
+          "signature": "type Error = Infallible;"
+        },
+        {
+          "name": "transaction",
+          "qualified_name": "impl SpiDevice for MockSpi::transaction",
+          "kind": "method",
+          "start_line": 126,
+          "end_line": 133,
+          "signature": "fn transaction(&mut self, operations: &mut [Operation<'_, u8>]) -> Result<(), Self::Error> {"
+        },
+        {
+          "name": "write",
+          "qualified_name": "impl SpiDevice for MockSpi::write",
+          "kind": "method",
+          "start_line": 135,
+          "end_line": 138,
+          "signature": "fn write(&mut self, words: &[u8]) -> Result<(), Self::Error> {"
+        },
+        {
+          "name": "MockPin",
+          "qualified_name": "MockPin",
+          "kind": "struct",
+          "start_line": 141,
+          "end_line": 143,
+          "signature": "pub struct MockPin {"
+        },
+        {
+          "name": "new",
+          "qualified_name": "impl MockPin::new",
+          "kind": "method",
+          "start_line": 146,
+          "end_line": 148,
+          "signature": "pub fn new() -> Self {"
+        },
+        {
+          "name": "Error",
+          "qualified_name": "impl embedded_hal::digital::ErrorType for MockPin::Error",
+          "kind": "type",
+          "start_line": 152,
+          "end_line": 152,
+          "signature": "type Error = Infallible;"
+        },
+        {
+          "name": "set_low",
+          "qualified_name": "impl OutputPin for MockPin::set_low",
+          "kind": "method",
+          "start_line": 156,
+          "end_line": 159,
+          "signature": "fn set_low(&mut self) -> Result<(), Self::Error> {"
+        },
+        {
+          "name": "set_high",
+          "qualified_name": "impl OutputPin for MockPin::set_high",
+          "kind": "method",
+          "start_line": 160,
+          "end_line": 163,
+          "signature": "fn set_high(&mut self) -> Result<(), Self::Error> {"
+        },
+        {
+          "name": "tests",
+          "qualified_name": "tests",
+          "kind": "module",
+          "start_line": 168,
+          "end_line": 228,
+          "signature": "mod tests {"
+        },
+        {
+          "name": "test_send_command_drives_dc_low",
+          "qualified_name": "test_send_command_drives_dc_low",
+          "kind": "function",
+          "start_line": 175,
+          "end_line": 189,
+          "signature": "fn test_send_command_drives_dc_low() {"
+        },
+        {
+          "name": "test_send_data_drives_dc_high",
+          "qualified_name": "test_send_data_drives_dc_high",
+          "kind": "function",
+          "start_line": 192,
+          "end_line": 206,
+          "signature": "fn test_send_data_drives_dc_high() {"
+        },
+        {
+          "name": "test_fill_pixels_batching",
+          "qualified_name": "test_fill_pixels_batching",
+          "kind": "function",
+          "start_line": 209,
+          "end_line": 227,
+          "signature": "fn test_fill_pixels_batching() {"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.397931230Z"
+    },
+    "src/init.rs": {
+      "relative_path": "src/init.rs",
+      "language": "rust",
+      "size_bytes": 6194,
+      "line_count": 169,
+      "content_hash": "d0a875db13345653f9a4c13dc33b755229b5f9c56cfaefb0f3fc6a78799f5ce4",
+      "symbols": [
+        {
+          "name": "VENDOR_INIT_BYTECODE",
+          "qualified_name": "VENDOR_INIT_BYTECODE",
+          "kind": "constant",
+          "start_line": 16,
+          "end_line": 34,
+          "signature": "const VENDOR_INIT_BYTECODE: &[u8] = &["
+        },
+        {
+          "name": "run_vendor_init",
+          "qualified_name": "run_vendor_init",
+          "kind": "function",
+          "start_line": 37,
+          "end_line": 81,
+          "signature": "pub(crate) fn run_vendor_init<SPI, DC, SpiE, PinE, D>("
+        },
+        {
+          "name": "tests",
+          "qualified_name": "tests",
+          "kind": "module",
+          "start_line": 84,
+          "end_line": 169,
+          "signature": "mod tests {"
+        },
+        {
+          "name": "MockSpi",
+          "qualified_name": "MockSpi",
+          "kind": "struct",
+          "start_line": 94,
+          "end_line": 98,
+          "signature": "struct MockSpi<'a> {"
+        },
+        {
+          "name": "Error",
+          "qualified_name": "impl embedded_hal::spi::ErrorType for MockSpi<'a>::Error",
+          "kind": "type",
+          "start_line": 101,
+          "end_line": 101,
+          "signature": "type Error = Infallible;"
+        },
+        {
+          "name": "transaction",
+          "qualified_name": "impl SpiDevice for MockSpi<'a>::transaction",
+          "kind": "method",
+          "start_line": 105,
+          "end_line": 107,
+          "signature": "fn transaction(&mut self, _ops: &mut [Operation<'_, u8>]) -> Result<(), Self::Error> {"
+        },
+        {
+          "name": "write",
+          "qualified_name": "impl SpiDevice for MockSpi<'a>::write",
+          "kind": "method",
+          "start_line": 108,
+          "end_line": 118,
+          "signature": "fn write(&mut self, words: &[u8]) -> Result<(), Self::Error> {"
+        },
+        {
+          "name": "MockPin",
+          "qualified_name": "MockPin",
+          "kind": "struct",
+          "start_line": 121,
+          "end_line": 121,
+          "signature": "struct MockPin<'a>(&'a Cell<bool>);"
+        },
+        {
+          "name": "Error",
+          "qualified_name": "impl embedded_hal::digital::ErrorType for MockPin<'a>::Error",
+          "kind": "type",
+          "start_line": 123,
+          "end_line": 123,
+          "signature": "type Error = Infallible;"
+        },
+        {
+          "name": "set_low",
+          "qualified_name": "impl OutputPin for MockPin<'a>::set_low",
+          "kind": "method",
+          "start_line": 126,
+          "end_line": 129,
+          "signature": "fn set_low(&mut self) -> Result<(), Self::Error> {"
+        },
+        {
+          "name": "set_high",
+          "qualified_name": "impl OutputPin for MockPin<'a>::set_high",
+          "kind": "method",
+          "start_line": 130,
+          "end_line": 133,
+          "signature": "fn set_high(&mut self) -> Result<(), Self::Error> {"
+        },
+        {
+          "name": "MockDelay",
+          "qualified_name": "MockDelay",
+          "kind": "struct",
+          "start_line": 136,
+          "end_line": 136,
+          "signature": "struct MockDelay;"
+        },
+        {
+          "name": "delay_ns",
+          "qualified_name": "impl DelayNs for MockDelay::delay_ns",
+          "kind": "method",
+          "start_line": 138,
+          "end_line": 138,
+          "signature": "fn delay_ns(&mut self, _ns: u32) {}"
+        },
+        {
+          "name": "test_bytecode_parser",
+          "qualified_name": "test_bytecode_parser",
+          "kind": "function",
+          "start_line": 142,
+          "end_line": 168,
+          "signature": "fn test_bytecode_parser() {"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.400909006Z"
+    },
+    "Cargo.toml": {
+      "relative_path": "Cargo.toml",
+      "language": "toml",
+      "size_bytes": 629,
+      "line_count": 23,
+      "content_hash": "bfcf4bffccbee8cd27685407e6a7330b8cd8b77f224a0d6e52e112f695527f9d",
+      "symbols": [
+        {
+          "name": "package",
+          "qualified_name": "[package]",
+          "kind": "module",
+          "start_line": 1,
+          "end_line": 1,
+          "signature": "[package]"
+        },
+        {
+          "name": "dependencies",
+          "qualified_name": "[dependencies]",
+          "kind": "module",
+          "start_line": 14,
+          "end_line": 14,
+          "signature": "[dependencies]"
+        },
+        {
+          "name": "dev-dependencies",
+          "qualified_name": "[dev-dependencies]",
+          "kind": "module",
+          "start_line": 18,
+          "end_line": 18,
+          "signature": "[dev-dependencies]"
+        },
+        {
+          "name": "bench",
+          "qualified_name": "[bench]",
+          "kind": "module",
+          "start_line": 21,
+          "end_line": 21,
+          "signature": "[[bench]]"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.403060414Z"
+    },
+    ".idea/modules.xml": {
+      "relative_path": ".idea/modules.xml",
+      "language": "xml",
+      "size_bytes": 264,
+      "line_count": 8,
+      "content_hash": "f97ae4c15a6dfcb5eca6eb4a72b1c46db01407509ceeddfbef153d687ada9692",
+      "symbols": [],
+      "last_scanned_at": "2026-12-15T11:41:32.395374950Z"
+    },
+    "example/strm32f103(bulepill)/src/main.rs": {
+      "relative_path": "example/strm32f103(bulepill)/src/main.rs",
+      "language": "rust",
+      "size_bytes": 5610,
+      "line_count": 171,
+      "content_hash": "e2f915cccaf0636e79725da0516458d6ba5db10679aaa86be38abd5fe43bba45",
+      "symbols": [
+        {
+          "name": "main",
+          "qualified_name": "main",
+          "kind": "function",
+          "start_line": 35,
+          "end_line": 171,
+          "signature": "fn main() -> ! {"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.404030447Z"
+    },
+    "example/strm32f103(bulepill)/Cargo.toml": {
+      "relative_path": "example/strm32f103(bulepill)/Cargo.toml",
+      "language": "toml",
+      "size_bytes": 318,
+      "line_count": 14,
+      "content_hash": "63d83582fe8afc9c694265306ac1b476e641a00db47fb6755e08c640696b98e6",
+      "symbols": [
+        {
+          "name": "package",
+          "qualified_name": "[package]",
+          "kind": "module",
+          "start_line": 1,
+          "end_line": 1,
+          "signature": "[package]"
+        },
+        {
+          "name": "dependencies",
+          "qualified_name": "[dependencies]",
+          "kind": "module",
+          "start_line": 6,
+          "end_line": 6,
+          "signature": "[dependencies]"
+        }
+      ],
+      "last_scanned_at": "2026-12-15T11:41:32.404067253Z"
+    }
+  },
+  "total_symbols": 214,
+  "last_updated": "2026-12-15T11:41:32.404111184Z"
+}

@@ -1,45 +1,48 @@
-//! Unified error types mapping SPI transactions and GPIO pin failures.
+//! Unified error types mapping SPI transactions and decoupled GPIO pin failures.
 
+use core::convert::Infallible;
 use core::fmt::{self, Debug, Display};
 
 /// Represents all possible errors that can occur during display operation.
 ///
-/// We use two generic parameters to preserve the exact error types
-/// returned by the underlying HAL's SPI and GPIO implementations.
+/// Separate generic error parameters allow `DC`, `RST`, and `BL` pins to come
+/// from different hardware sources (e.g. MCU GPIO vs. I2C GPIO expander vs. [`crate::backlight::NoPin`]).
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
-pub enum Error<SpiE, PinE> {
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum Error<SpiE, DcE, RstE = Infallible, BlE = Infallible> {
     /// An error occurred during an SPI transaction.
-    /// This typically indicates a communication failure with the display hardware.
     Spi(SpiE),
 
-    /// An error occurred while toggling a GPIO pin.
-    /// This could be the Data/Command (DC) pin, Reset (RST) pin, or Backlight (BL) pin.
-    Pin(PinE),
+    /// An error occurred while toggling the Data/Command (`DC`) pin.
+    Dc(DcE),
 
-    /// The provided configuration parameters are invalid.
-    /// For example, specifying a display window that is out of bounds.
+    /// An error occurred while toggling the Reset (`RST`) pin.
+    Reset(RstE),
+
+    /// An error occurred while controlling the Backlight (`BL`) pin.
+    Backlight(BlE),
+
+    /// The provided configuration parameters are invalid (e.g. zero display dimensions).
     InvalidConfig,
 
     /// A specified window or drawing area is out of the bounds of the display resolution.
     OutOfBounds,
 }
 
-// Implement `core::fmt::Display` to provide user-friendly error messages
-impl<SpiE: Display, PinE: Display> Display for Error<SpiE, PinE> {
+impl<SpiE: Display, DcE: Display, RstE: Display, BlE: Display> Display
+    for Error<SpiE, DcE, RstE, BlE>
+{
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Spi(err) => write!(f, "SPI Communication Error: {}", err),
-            Error::Pin(err) => write!(f, "GPIO Pin Toggle Error: {}", err),
+            Error::Spi(err) => write!(f, "SPI Communication Error: {err}"),
+            Error::Dc(err) => write!(f, "DC Pin Error: {err}"),
+            Error::Reset(err) => write!(f, "Reset Pin Error: {err}"),
+            Error::Backlight(err) => write!(f, "Backlight Error: {err}"),
             Error::InvalidConfig => write!(f, "Invalid Display Configuration"),
             Error::OutOfBounds => write!(f, "Drawing coordinates or window out of bounds"),
         }
     }
 }
-
-// Note: Blanket `From` implementations for unconstrained generic parameters
-// are disallowed by Rust's coherence rules (as SpiE and PinE could theoretically
-// be the same type). Therefore, we map errors explicitly using `Error::Spi`
-// and `Error::Pin` in the codebase.
 
 #[cfg(test)]
 mod tests {
@@ -47,11 +50,15 @@ mod tests {
 
     #[test]
     fn test_error_wrapping() {
-        let spi_err: Error<u8, u16> = Error::Spi(42);
-        let pin_err: Error<u8, u16> = Error::Pin(100);
+        let spi_err: Error<u8, u16, u32, u64> = Error::Spi(42);
+        let dc_err: Error<u8, u16, u32, u64> = Error::Dc(100);
+        let rst_err: Error<u8, u16, u32, u64> = Error::Reset(200);
+        let bl_err: Error<u8, u16, u32, u64> = Error::Backlight(300);
 
         assert_eq!(spi_err, Error::Spi(42));
-        assert_eq!(pin_err, Error::Pin(100));
+        assert_eq!(dc_err, Error::Dc(100));
+        assert_eq!(rst_err, Error::Reset(200));
+        assert_eq!(bl_err, Error::Backlight(300));
         assert_eq!(Error::<u8, u16>::OutOfBounds, Error::OutOfBounds);
     }
 }

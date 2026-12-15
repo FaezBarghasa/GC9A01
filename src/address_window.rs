@@ -1,11 +1,45 @@
+//! Address window configuration helpers (blocking and async).
+
 use crate::commands;
 use crate::error::Error;
 use crate::interface::SpiInterface;
 use embedded_hal::digital::OutputPin;
 use embedded_hal::spi::SpiDevice;
 
+#[inline]
+pub(crate) fn encode_window(
+    x0: u16,
+    y0: u16,
+    x1: u16,
+    y1: u16,
+    x_offset: u16,
+    y_offset: u16,
+) -> Option<([u8; 4], [u8; 4])> {
+    if x0 > x1 || y0 > y1 {
+        return None;
+    }
+    let ax0 = x0.checked_add(x_offset)?;
+    let ax1 = x1.checked_add(x_offset)?;
+    let ay0 = y0.checked_add(y_offset)?;
+    let ay1 = y1.checked_add(y_offset)?;
+
+    let caset = [
+        (ax0 >> 8) as u8,
+        (ax0 & 0xFF) as u8,
+        (ax1 >> 8) as u8,
+        (ax1 & 0xFF) as u8,
+    ];
+    let raset = [
+        (ay0 >> 8) as u8,
+        (ay0 & 0xFF) as u8,
+        (ay1 >> 8) as u8,
+        (ay1 & 0xFF) as u8,
+    ];
+    Some((caset, raset))
+}
+
 /// Sets the rectangular address window for subsequent pixel data writes.
-pub(crate) fn set_address_window<SPI, DC>(
+pub(crate) fn set_address_window<SPI, DC, RstE, BlE>(
     iface: &mut SpiInterface<SPI, DC>,
     x0: u16,
     y0: u16,
@@ -13,46 +47,42 @@ pub(crate) fn set_address_window<SPI, DC>(
     y1: u16,
     x_offset: u16,
     y_offset: u16,
-) -> Result<(), Error<SPI::Error, DC::Error>>
+) -> Result<(), Error<SPI::Error, DC::Error, RstE, BlE>>
 where
     SPI: SpiDevice,
     DC: OutputPin,
 {
-    if x0 > x1 || y0 > y1 {
-        return Err(Error::OutOfBounds);
-    }
+    let (caset, raset) = encode_window(x0, y0, x1, y1, x_offset, y_offset)
+        .ok_or(Error::OutOfBounds)?;
 
-    let actual_x0 = x0 + x_offset;
-    let actual_x1 = x1 + x_offset;
-    let actual_y0 = y0 + y_offset;
-    let actual_y1 = y1 + y_offset;
-
-    // CASET: Column Address Set
-    iface.send_command_data(
-        commands::CASET,
-        &[
-            (actual_x0 >> 8) as u8,
-            (actual_x0 & 0xFF) as u8,
-            (actual_x1 >> 8) as u8,
-            (actual_x1 & 0xFF) as u8,
-        ],
-    )?;
-
-    // RASET: Row Address Set
-    iface.send_command_data(
-        commands::RASET,
-        &[
-            (actual_y0 >> 8) as u8,
-            (actual_y0 & 0xFF) as u8,
-            (actual_y1 >> 8) as u8,
-            (actual_y1 & 0xFF) as u8,
-        ],
-    )?;
-
-    // RAMWR has no data payload in this call.
-    // It opens the display RAM write gate. The pixel data that follows is
-    // sent in a separate SPI write (with DC high).
+    iface.send_command_data(commands::CASET, &caset)?;
+    iface.send_command_data(commands::RASET, &raset)?;
     iface.send_command(commands::RAMWR)?;
+
+    Ok(())
+}
+
+/// Sets the rectangular address window asynchronously.
+#[cfg(feature = "async")]
+pub(crate) async fn set_address_window_async<SPI, DC, RstE, BlE>(
+    iface: &mut crate::interface::AsyncSpiInterface<SPI, DC>,
+    x0: u16,
+    y0: u16,
+    x1: u16,
+    y1: u16,
+    x_offset: u16,
+    y_offset: u16,
+) -> Result<(), Error<SPI::Error, DC::Error, RstE, BlE>>
+where
+    SPI: embedded_hal_async::spi::SpiDevice,
+    DC: OutputPin,
+{
+    let (caset, raset) = encode_window(x0, y0, x1, y1, x_offset, y_offset)
+        .ok_or(Error::OutOfBounds)?;
+
+    iface.send_command_data(commands::CASET, &caset).await?;
+    iface.send_command_data(commands::RASET, &raset).await?;
+    iface.send_command(commands::RAMWR).await?;
 
     Ok(())
 }
@@ -70,11 +100,9 @@ mod tests {
         let dc = MockPin::new();
         let mut iface = SpiInterface::new(spi, dc);
 
-        set_address_window(&mut iface, 10, 20, 50, 80, 0, 0).unwrap();
+        set_address_window::<_, _, (), ()>(&mut iface, 10, 20, 50, 80, 0, 0).unwrap();
 
         let written = iface.spi.written_bytes();
-        // CASET is 0x2A, RASET is 0x2B, RAMWR is 0x2C
-        // Find CASET sequence and check data
         assert!(
             written
                 .windows(5)
@@ -88,7 +116,7 @@ mod tests {
         let dc = MockPin::new();
         let mut iface = SpiInterface::new(spi, dc);
 
-        set_address_window(&mut iface, 5, 0, 10, 0, 2, 0).unwrap();
+        set_address_window::<_, _, (), ()>(&mut iface, 5, 0, 10, 0, 2, 0).unwrap();
 
         let written = iface.spi.written_bytes();
         assert!(
@@ -104,7 +132,7 @@ mod tests {
         let dc = MockPin::new();
         let mut iface = SpiInterface::new(spi, dc);
 
-        set_address_window(&mut iface, 0, 0, 10, 10, 0, 0).unwrap();
+        set_address_window::<_, _, (), ()>(&mut iface, 0, 0, 10, 10, 0, 0).unwrap();
         let written = iface.spi.written_bytes();
         assert_eq!(*written.last().unwrap(), 0x2C);
     }
@@ -115,7 +143,7 @@ mod tests {
         let dc = MockPin::new();
         let mut iface = SpiInterface::new(spi, dc);
 
-        set_address_window(&mut iface, 0, 0, 239, 239, 0, 0).unwrap();
+        set_address_window::<_, _, (), ()>(&mut iface, 0, 0, 239, 239, 0, 0).unwrap();
         let written = iface.spi.written_bytes();
         assert!(
             written
@@ -135,7 +163,7 @@ mod tests {
         let dc = MockPin::new();
         let mut iface = SpiInterface::new(spi, dc);
 
-        let result = set_address_window(&mut iface, 50, 20, 10, 80, 0, 0);
+        let result = set_address_window::<_, _, (), ()>(&mut iface, 50, 20, 10, 80, 0, 0);
         assert_eq!(result.unwrap_err(), Error::OutOfBounds);
     }
 }

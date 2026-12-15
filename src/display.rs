@@ -1,9 +1,6 @@
-//! Display implementation
-//!
-//! This module contains the `Display` struct which provides a high-level API to interact with the GC9A01 display.
-//! It handles initialization, primitive drawing operations like filling areas or the whole screen, and
-//! delegates pixel rendering to `SpiInterface`.
+//! High-level GC9A01 display driver implementation.
 
+use crate::backlight::Backlight;
 use crate::config::{DisplayConfig, Orientation};
 use crate::error::Error;
 use crate::interface::SpiInterface;
@@ -14,10 +11,10 @@ use embedded_hal::delay::DelayNs;
 use embedded_hal::digital::OutputPin;
 use embedded_hal::spi::SpiDevice;
 
-/// High-level driver for the GC9A01 display.
+/// High-level blocking driver for the GC9A01 display.
 ///
-/// Provides methods to initialize the display, send commands, and draw primitives.
-/// It wraps the `SpiInterface` and manages the reset and backlight pins.
+/// Decouples `DC`, `RST`, and `BL` pin types so each may originate from a different
+/// peripheral or [`crate::backlight::NoPin`].
 pub struct Display<SPI, DC, RST, BL> {
     pub(crate) iface: SpiInterface<SPI, DC>,
     pub(crate) rst: RST,
@@ -25,21 +22,14 @@ pub struct Display<SPI, DC, RST, BL> {
     pub(crate) config: DisplayConfig,
 }
 
-impl<SPI, DC, RST, BL, SpiE, PinE> Display<SPI, DC, RST, BL>
+impl<SPI, DC, RST, BL> Display<SPI, DC, RST, BL>
 where
-    SPI: SpiDevice<Error = SpiE>,
-    DC: OutputPin<Error = PinE>,
-    RST: OutputPin<Error = PinE>,
-    BL: OutputPin<Error = PinE>,
+    SPI: SpiDevice,
+    DC: OutputPin,
+    RST: OutputPin,
+    BL: Backlight,
 {
     /// Creates a new display instance.
-    ///
-    /// # Arguments
-    /// * `spi` - SPI device implementing `embedded_hal::spi::SpiDevice`
-    /// * `dc` - Data/Command pin implementing `embedded_hal::digital::OutputPin`
-    /// * `rst` - Reset pin implementing `embedded_hal::digital::OutputPin`
-    /// * `bl` - Backlight pin implementing `embedded_hal::digital::OutputPin`
-    /// * `config` - `DisplayConfig` containing orientation and other settings
     pub fn new(spi: SPI, dc: DC, rst: RST, bl: BL, config: DisplayConfig) -> Self {
         Self {
             iface: SpiInterface { spi, dc },
@@ -50,10 +40,6 @@ where
     }
 
     /// Returns the current logical size of the display based on orientation.
-    ///
-    /// The size is calculated by checking the current `Orientation` in the `DisplayConfig`.
-    /// For portrait modes, width and height are returned as configured. For landscape modes,
-    /// width and height are swapped.
     pub fn size(&self) -> (u16, u16) {
         match self.config.orientation {
             Orientation::Portrait | Orientation::PortraitFlipped => {
@@ -65,73 +51,70 @@ where
         }
     }
 
-    /// Initializes the display.
-    ///
-    /// Performs a hardware reset, runs the vendor initialization sequence,
-    /// configures orientation/color order, and enables the backlight.
-    ///
-    /// # Arguments
-    /// * `delay` - Delay provider implementing `embedded_hal::delay::DelayNs`
-    ///
-    /// # Errors
-    /// Returns an `Error` if any SPI communication or pin manipulation fails.
-    pub fn init<D>(&mut self, delay: &mut D) -> Result<(), Error<SPI::Error, DC::Error>>
+    /// Initializes the display: hardware reset, vendor init, MADCTL, inversion, `SLPOUT`,
+    /// `DISPON`, and finally backlight enable (preventing pre-init GRAM snow).
+    pub fn init<D>(
+        &mut self,
+        delay: &mut D,
+    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>>
     where
         D: DelayNs,
     {
-        // 1. Hardware Reset
+        if self.config.width == 0 || self.config.height == 0 {
+            return Err(Error::InvalidConfig);
+        }
+
         crate::reset::hardware_reset(
             &mut self.rst,
             delay,
             self.config.reset_duration_ms,
             self.config.reset_after_ms,
         )
-        .map_err(Error::Pin)?;
+        .map_err(Error::Reset)?;
 
-        // 2. Vendor Bytecode Init
         crate::init::run_vendor_init(&mut self.iface, delay)?;
 
-        // 3. Configure MADCTL (Orientation + Color Order)
         let madctl = self.config.orientation.madctl_bits() | self.config.color_order.bgr_bit();
         self.iface
             .send_command_data(crate::commands::MADCTL, &[madctl])?;
 
-        // 4. Inversion Control
         if self.config.invert_colors {
             self.iface.send_command(crate::commands::INVON)?;
         } else {
             self.iface.send_command(crate::commands::INVOFF)?;
         }
 
-        // 5. Backlight
-        if self.config.backlight_on_after_init {
-            crate::backlight::set_backlight(&mut self.bl, true).map_err(Error::Pin)?;
-        }
-
-        // 6. Wait for SLPOUT setup time
+        self.iface.send_command(crate::commands::SLPOUT)?;
         delay.delay_ms(self.config.slpout_wait_ms);
-
-        // 7. Display ON
         self.iface.send_command(crate::commands::DISPON)?;
+
+        if self.config.backlight_on_after_init {
+            self.bl.set_on(true).map_err(Error::Backlight)?;
+        }
 
         Ok(())
     }
 
-    /// Puts the display into sleep mode, turning off the panel and reducing power consumption.
-    pub fn sleep<D>(&mut self, delay: &mut D) -> Result<(), Error<SPI::Error, DC::Error>>
+    /// Puts the display into sleep mode, turning off the backlight and panel.
+    pub fn sleep<D>(
+        &mut self,
+        delay: &mut D,
+    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>>
     where
         D: DelayNs,
     {
-        crate::backlight::set_backlight(&mut self.bl, false).map_err(Error::Pin)?;
+        self.bl.set_on(false).map_err(Error::Backlight)?;
         self.iface.send_command(crate::commands::DISPOFF)?;
         self.iface.send_command(crate::commands::SLPIN)?;
-        // Wait required 120ms before sending any further commands after SLPIN.
         delay.delay_ms(120);
         Ok(())
     }
 
     /// Wakes the display from sleep mode and turns the panel back on.
-    pub fn wake<D>(&mut self, delay: &mut D) -> Result<(), Error<SPI::Error, DC::Error>>
+    pub fn wake<D>(
+        &mut self,
+        delay: &mut D,
+    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>>
     where
         D: DelayNs,
     {
@@ -139,29 +122,20 @@ where
         delay.delay_ms(self.config.slpout_wait_ms);
         self.iface.send_command(crate::commands::DISPON)?;
         if self.config.backlight_on_after_init {
-            crate::backlight::set_backlight(&mut self.bl, true).map_err(Error::Pin)?;
+            self.bl.set_on(true).map_err(Error::Backlight)?;
         }
         Ok(())
     }
-}
 
-impl<SPI, DC, RST, BL, SpiE, PinE> Display<SPI, DC, RST, BL>
-where
-    SPI: SpiDevice<Error = SpiE>,
-    DC: OutputPin<Error = PinE>,
-    RST: OutputPin<Error = PinE>,
-    BL: OutputPin<Error = PinE>,
-{
     /// Fills the entire display with a single solid color.
-    ///
-    /// # Arguments
-    /// * `color` - The `Rgb565` color to fill the screen with.
-    ///
-    /// # Errors
-    /// Returns an `Error` if SPI communication fails while setting the address window or writing pixels.
-    pub fn clear(&mut self, color: Rgb565) -> Result<(), Error<SPI::Error, DC::Error>> {
-        let color_u16 = color.into_storage();
+    pub fn clear(
+        &mut self,
+        color: Rgb565,
+    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>> {
         let (width, height) = self.size();
+        if width == 0 || height == 0 {
+            return Err(Error::InvalidConfig);
+        }
 
         crate::address_window::set_address_window(
             &mut self.iface,
@@ -174,29 +148,49 @@ where
         )?;
 
         let pixel_count = (width as u32) * (height as u32);
-        self.iface.fill_pixels(color_u16, pixel_count)
+        self.iface.fill_pixels(color.into_storage(), pixel_count)
     }
 
-    /// Fills a specified rectangular area with a single solid color.
+    /// Fills only the visible 240px circular aperture (`CIRCLE_SPANS_240`),
+    /// skipping the 12,361 corner pixels occluded by the round bezel (~21.5% fewer bytes).
     ///
-    /// The rectangle will be clipped to the display boundaries to prevent writing outside
-    /// the visible area.
-    ///
-    /// # Arguments
-    /// * `area` - The `Rectangle` defining the bounds to fill.
-    /// * `color` - The `Rgb565` color to fill the area with.
-    ///
-    /// # Errors
-    /// Returns an `Error` if SPI communication fails while setting the address window or writing pixels.
+    /// Falls back to [`Display::clear`] if the configured dimensions are not `240x240`.
+    pub fn clear_circle(
+        &mut self,
+        color: Rgb565,
+    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>> {
+        let (width, height) = self.size();
+        if width != 240 || height != 240 {
+            return self.clear(color);
+        }
+
+        let color_u16 = color.into_storage();
+        for (y, &(x0, x1)) in crate::circle::CIRCLE_SPANS_240.iter().enumerate() {
+            let y = y as u16;
+            crate::address_window::set_address_window(
+                &mut self.iface,
+                x0 as u16,
+                y,
+                x1 as u16,
+                y,
+                self.config.x_offset,
+                self.config.y_offset,
+            )?;
+            let count = (x1 as u32) - (x0 as u32) + 1;
+            self.iface.fill_pixels(color_u16, count)?;
+        }
+        Ok(())
+    }
+
+    /// Fills a specified rectangular area with a single solid color, clipped to display bounds.
     pub fn fill_solid(
         &mut self,
         area: Rectangle,
         color: Rgb565,
-    ) -> Result<(), Error<SPI::Error, DC::Error>> {
+    ) -> Result<(), Error<SPI::Error, DC::Error, RST::Error, BL::Error>> {
         let (width, height) = self.size();
         let display_bounds = Rectangle::new(Point::zero(), Size::new(width as u32, height as u32));
 
-        // Clip area to the display bounds
         let intersection = area.intersection(&display_bounds);
         if intersection.is_zero_sized() {
             return Ok(());
@@ -219,5 +213,92 @@ where
 
         let count = intersection.size.width * intersection.size.height;
         self.iface.fill_pixels(color.into_storage(), count)
+    }
+
+    /// Releases the underlying SPI and GPIO peripherals.
+    pub fn release(self) -> (SPI, DC, RST, BL) {
+        (self.iface.spi, self.iface.dc, self.rst, self.bl)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::backlight::NoPin;
+    use crate::interface::test_utils::{GramOracleSpi, MockDelay, MockPin, SharedMockPin};
+    use core::cell::Cell;
+    use embedded_graphics_core::pixelcolor::RgbColor;
+
+    #[test]
+    fn test_init_sequence_no_duplicate_delay_and_backlight_last() {
+        let dc_is_high = Cell::new(false);
+        let spi = GramOracleSpi::new(&dc_is_high);
+        let dc = SharedMockPin(&dc_is_high);
+        let rst = MockPin::new();
+        let bl = MockPin::new();
+        let mut delay = MockDelay::new();
+
+        let mut display = Display::new(spi, dc, rst, bl, DisplayConfig::default());
+        display.init(&mut delay).unwrap();
+
+        // 10ms reset + 120ms reset_after + 120ms slpout_wait (no duplicate 120ms!)
+        assert_eq!(delay.delays_ms, std::vec![10, 120, 120]);
+        assert!(display.bl.is_high);
+        assert_eq!(
+            display.iface.spi.cmd_log.last().unwrap().0,
+            crate::commands::DISPON
+        );
+    }
+
+    #[test]
+    fn test_zero_dimension_returns_invalid_config() {
+        let dc_is_high = Cell::new(false);
+        let spi = GramOracleSpi::new(&dc_is_high);
+        let dc = SharedMockPin(&dc_is_high);
+        let config = DisplayConfig::builder().with_size(0, 240).build();
+        let mut display = Display::new(spi, dc, NoPin, NoPin, config);
+
+        assert_eq!(display.clear(Rgb565::BLACK), Err(Error::InvalidConfig));
+    }
+
+    #[test]
+    fn test_clear_and_clear_circle_oracle() {
+        let dc_is_high = Cell::new(false);
+        let spi = GramOracleSpi::new(&dc_is_high);
+        let dc = SharedMockPin(&dc_is_high);
+        let mut display = Display::new(spi, dc, NoPin, NoPin, DisplayConfig::default());
+
+        display.clear_circle(Rgb565::RED).unwrap();
+        let red = Rgb565::RED.into_storage();
+
+        // Corner (0, 0) must remain untouched (0)
+        assert_eq!(display.iface.spi.gram[0], 0);
+        // Center (120, 120) must be RED
+        assert_eq!(display.iface.spi.gram[120 * 240 + 120], red);
+    }
+
+    #[test]
+    fn test_sleep_and_wake() {
+        let dc_is_high = Cell::new(false);
+        let spi = GramOracleSpi::new(&dc_is_high);
+        let dc = SharedMockPin(&dc_is_high);
+        let mut bl = MockPin::new();
+        bl.is_high = true;
+        let mut delay = MockDelay::new();
+        let mut display = Display::new(spi, dc, NoPin, bl, DisplayConfig::default());
+
+        display.sleep(&mut delay).unwrap();
+        assert!(!display.bl.is_high);
+        assert_eq!(
+            display.iface.spi.cmd_log.last().unwrap().0,
+            crate::commands::SLPIN
+        );
+
+        display.wake(&mut delay).unwrap();
+        assert!(display.bl.is_high);
+        assert_eq!(
+            display.iface.spi.cmd_log.last().unwrap().0,
+            crate::commands::DISPON
+        );
     }
 }
