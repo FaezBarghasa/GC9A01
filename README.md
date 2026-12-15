@@ -56,6 +56,11 @@ display.clear_circle(Rgb565::BLACK).unwrap();
 ## Running Examples
 
 ```sh
+# STM32F103 (Blue Pill)
 cd example/stm32f103-bluepill
 cargo check
+
+# ESP32-C6 (esp-hal 1.3)
+cd example/esp32c6
+cargo check --release
 ```

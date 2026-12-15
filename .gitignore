@@ -1,2 +1,4 @@
-/target
-/example/stm32f103-bluepill/target
+target/
+**/*.rs.bk
+.DS_Store
+.evolver/
