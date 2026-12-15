@@ -13,9 +13,10 @@ use core::fmt::Write;
 use cortex_m_rt::entry;
 use panic_halt as _;
 use stm32f1xx_hal::{
-    delay::Delay,
+    flash::FlashExt,
     pac,
     prelude::*,
+    rcc::{self, RccExt},
     spi::{Mode, Phase, Polarity, Spi},
 };
 use GC9A01::{
@@ -38,17 +39,14 @@ fn main() -> ! {
     let cp = cortex_m::Peripherals::take().unwrap();
 
     let mut flash = dp.FLASH.constrain();
-    let rcc = dp.RCC.constrain();
+    let mut rcc = dp.RCC.freeze(
+        rcc::Config::hse(8.MHz())
+            .sysclk(72.MHz())
+            .pclk1(36.MHz()),
+        &mut flash.acr,
+    );
 
-    // Configure system clocks for 72MHz
-    let clocks = rcc
-        .cfgr
-        .use_hse(8.mhz())
-        .sysclk(72.mhz())
-        .pclk1(36.mhz())
-        .freeze(&mut flash.acr);
-
-    let mut gpioa = dp.GPIOA.split();
+    let mut gpioa = dp.GPIOA.split(&mut rcc);
 
     // ------------------------------------------------------------------------
     // Pin Configuration
@@ -75,16 +73,15 @@ fn main() -> ! {
         phase: Phase::CaptureOnFirstTransition,
     };
 
-    let spi = Spi::spi1(
+    let spi = Spi::new(
         dp.SPI1,
-        (sck, miso, mosi),
-        &mut gpioa.mapr,
+        (Some(sck), Some(miso), Some(mosi)),
         spi_mode,
-        10.mhz(),
-        clocks,
+        10.MHz(),
+        &mut rcc,
     );
 
-    let mut delay = Delay::new(cp.SYST, clocks);
+    let mut delay = cp.SYST.delay(&rcc.clocks);
 
     let spi_device = embedded_hal_bus::spi::ExclusiveDevice::new_no_delay(spi, cs).unwrap();
 
@@ -166,6 +163,6 @@ fn main() -> ! {
         counter += 1;
 
         // 4. Delay to make the update visually pleasing (2 FPS)
-        delay.delay_ms(500_u16);
+        delay.delay_ms(500_u32);
     }
 }

@@ -354,7 +354,7 @@ mod tests {
 
         let area = Rectangle::new(Point::new(-2, -2), Size::new(4, 4));
         let colors = (0..16).map(|i| Rgb565::new((i % 32) as u8, 0, 0));
-        block_on(display.fill_contiguous(&area, colors)).unwrap();
+        block_on(display.fill_contiguous(area, colors)).unwrap();
 
         let (spi, _, _, _) = display.release();
         // Visible 2x2 at (0..2, 0..2) corresponds to src rows 2..4, cols 2..4
