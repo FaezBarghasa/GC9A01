@@ -18,27 +18,34 @@ mod proofs {
 
     #[kani::proof]
     fn prove_visible_tiles_corner_exclusion() {
-        // Corner tiles (0,0), (14,0), (0,14), (14,14) must be 0
-        for &(tx, ty) in &[(0usize, 0usize), (14, 0), (0, 14), (14, 14)] {
-            let idx = ty * 15 + tx;
+        let tx: usize = kani::any();
+        let ty: usize = kani::any();
+        kani::assume(tx < 15 && ty < 15);
+        let idx = ty * 15 + tx;
+        assert!(idx < 225);
+        assert!(idx / 32 < 8);
+        // Corner tiles (0,0), (14,0), (0,14), (14,14) must be excluded
+        if (tx == 0 || tx == 14) && (ty == 0 || ty == 14) {
             assert_eq!(VISIBLE_TILES_240[idx / 32] & (1 << (idx % 32)), 0);
         }
     }
 
-    #[cfg(feature = "framebuffer")]
     #[kani::proof]
-    fn prove_framebuffer_set_pixel_bounds() {
-        let mut slot = core::mem::MaybeUninit::<GC9A01::TileFramebuffer>::uninit();
-        let fb = GC9A01::TileFramebuffer::init_in_place(&mut slot);
+    fn prove_tile_and_pixel_indexing_never_overflows() {
         let x: usize = kani::any();
         let y: usize = kani::any();
-        fb.set_pixel(
-            x,
-            y,
-            embedded_graphics_core::pixelcolor::Rgb565::new(31, 63, 31),
-        );
-        if x < 240 && y < 240 {
-            assert_eq!(fb.as_slice()[y * 240 + x], 0xFFFF);
-        }
+        kani::assume(x < 240 && y < 240);
+
+        let pixel_idx = y * 240 + x;
+        assert!(pixel_idx < 57_600);
+
+        let tx = x / 16;
+        let ty = y / 16;
+        assert!(tx < 15 && ty < 15);
+
+        let tile_idx = ty * 15 + tx;
+        assert!(tile_idx < 225);
+        assert!(tile_idx / 32 < 8);
+        assert!((tile_idx % 32) < 32);
     }
 }

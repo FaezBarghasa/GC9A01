@@ -38,5 +38,11 @@ jobs:
         run: cargo check --manifest-path example/stm32f103-bluepill/Cargo.toml --target thumbv7m-none-eabi
       - name: Check ESP32-C6 Example
         run: cargo check --manifest-path example/esp32c6/Cargo.toml --target riscv32imac-unknown-none-elf
+      - name: Run Embedded-Graphics Simulator Differential Oracle
+        run: cargo run --manifest-path example/simulator/Cargo.toml
+      - name: Run QEMU Cortex-M3 Bare-Metal Test
+        run: |
+          sudo apt-get update && sudo apt-get install -y qemu-system-arm
+          cd example/qemu-test && cargo run --release
       - name: Docs Check
         run: RUSTDOCFLAGS="-D warnings" cargo doc --all-features --no-deps

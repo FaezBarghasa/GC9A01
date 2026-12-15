@@ -25,8 +25,12 @@ slint-single-threaded = ["slint", "slint/unsafe-single-threaded"]
 embedded-hal = "1.0"
 embedded-graphics-core = "0.4"
 embedded-hal-async = { version = "1.0", optional = true }
-defmt = { version = "0.3", optional = true }
-slint = { version = "1.19", default-features = false, features = ["compat-1-2", "renderer-software", "libm"], optional = true }
+defmt = { version = "1.2.0", optional = true }
+slint = { version = "1.19", default-features = false, features = [
+    "compat-1-2",
+    "renderer-software",
+    "libm",
+], optional = true }
 
 [dev-dependencies]
 criterion = "0.8"

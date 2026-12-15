@@ -7,7 +7,7 @@ name = "GC9A01"
 version = "1.0.0"
 dependencies = [
  "criterion",
- "defmt 0.3.101",
+ "defmt",
  "embedded-graphics-core",
  "embedded-hal",
  "embedded-hal-async",
@@ -879,15 +879,6 @@ name = "data-url"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
-
-[[package]]
-name = "defmt"
-version = "0.3.101"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4deef977660e373c458df605a913d4ab121db0ccd18d1ad6976dff7d37cddb53"
-dependencies = [
- "defmt 1.2.0",
-]
 
 [[package]]
 name = "defmt"

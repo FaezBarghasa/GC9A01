@@ -1,0 +1,11 @@
+[package]
+name = "gc9a01-simulator"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+GC9A01 = { path = "../..", features = ["framebuffer", "slint", "std"] }
+embedded-graphics = "0.8"
+embedded-graphics-simulator = { version = "0.8", default-features = false }
+embedded-hal = "1.0"
+slint = { version = "1.19", default-features = false, features = ["compat-1-2", "renderer-software", "libm", "std"] }

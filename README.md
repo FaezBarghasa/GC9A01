@@ -63,4 +63,13 @@ cargo check
 # ESP32-C6 (esp-hal 1.3)
 cd example/esp32c6
 cargo check --release
+
+# Headless embedded-graphics-simulator differential oracle
+cargo run --manifest-path example/simulator/Cargo.toml
+
+# QEMU ARM Cortex-M3 bare-metal integration test
+cd example/qemu-test && cargo run --release
+
+# Kani formal verification proofs
+cargo kani --tests
 ```
