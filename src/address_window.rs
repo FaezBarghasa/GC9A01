@@ -52,8 +52,8 @@ where
     SPI: SpiDevice,
     DC: OutputPin,
 {
-    let (caset, raset) = encode_window(x0, y0, x1, y1, x_offset, y_offset)
-        .ok_or(Error::OutOfBounds)?;
+    let (caset, raset) =
+        encode_window(x0, y0, x1, y1, x_offset, y_offset).ok_or(Error::OutOfBounds)?;
 
     iface.send_command_data(commands::CASET, &caset)?;
     iface.send_command_data(commands::RASET, &raset)?;
@@ -77,8 +77,8 @@ where
     SPI: embedded_hal_async::spi::SpiDevice,
     DC: OutputPin,
 {
-    let (caset, raset) = encode_window(x0, y0, x1, y1, x_offset, y_offset)
-        .ok_or(Error::OutOfBounds)?;
+    let (caset, raset) =
+        encode_window(x0, y0, x1, y1, x_offset, y_offset).ok_or(Error::OutOfBounds)?;
 
     iface.send_command_data(commands::CASET, &caset).await?;
     iface.send_command_data(commands::RASET, &raset).await?;

@@ -337,7 +337,8 @@ pub(crate) mod test_utils {
                         if let Some(hi) = self.pending_byte.take() {
                             let color = u16::from_be_bytes([hi, b]);
                             if self.cur_col < 240 && self.cur_row < 240 {
-                                self.gram[(self.cur_row as usize) * 240 + (self.cur_col as usize)] =
+                                self.gram
+                                    [(self.cur_row as usize) * 240 + (self.cur_col as usize)] =
                                     color;
                             }
                             self.cur_col += 1;

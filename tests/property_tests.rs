@@ -200,5 +200,3 @@ proptest! {
         prop_assert_eq!(&spi.gram, &expected);
     }
 }
-
-

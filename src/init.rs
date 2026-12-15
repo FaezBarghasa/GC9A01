@@ -61,7 +61,10 @@ fn next_step<SpiE, DcE, RstE, BlE>(
         return Err(Error::InvalidConfig);
     }
     *cursor = end;
-    Ok(Some(InitStep::Command(cmd, &VENDOR_INIT_BYTECODE[start..end])))
+    Ok(Some(InitStep::Command(
+        cmd,
+        &VENDOR_INIT_BYTECODE[start..end],
+    )))
 }
 
 /// Interprets the compact bytecode and sends commands to the controller.
